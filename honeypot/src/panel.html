@@ -26,10 +26,9 @@ ul{list-style:none;margin:0;padding:0}.rows li{display:flex;align-items:center;g
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}#guide{border-color:color-mix(in srgb,var(--bar) 55%,var(--line))}#guide h2{font-size:18px;margin-bottom:4px}ol{list-style:none;margin:16px 0 0;padding:0}
 .step .icon{border-radius:50%;font-weight:500}.go{--c:var(--bar);flex:none;display:inline-block;min-height:0;padding:9px 16px;border-radius:10px;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 12%,var(--card));color:var(--ink);text-decoration:none;font-size:14px;text-align:center}
 .go:hover{background:color-mix(in srgb,var(--c) 22%,var(--card))}.code{display:flex;gap:8px;margin-top:8px}.code input{flex:1;min-width:0;font:13px ui-monospace,monospace;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--page);color:var(--ink)}
-.lead{margin:-10px 0 12px;font-size:14px}.tags{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.tag{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border-radius:99px;font-size:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 5%,transparent)}.tag span{color:var(--soft);margin-left:6px}
-.tag button{border:0;background:none;color:var(--soft);font-size:15px;padding:6px 10px;margin-right:-10px}.tag button:hover{color:var(--ink)}
-.tag input{width:130px;min-width:0;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;outline:0}.tag:focus-within{border-color:var(--bar)}
+.lead{margin:-10px 0 12px;font-size:14px}.bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;margin-bottom:4px;min-height:34px}.bar h2{margin:0;align-self:center}.bar+.lead{margin:0 0 14px}
+.choice input{width:140px;min-width:0;height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--page);color:var(--ink);font:inherit;outline:0}.choice input:focus{border-color:var(--bar)}
+#wrong:not(:empty){margin:0 0 12px;font-size:14px}.tight li{gap:12px;padding:8px 0}.tight .icon{width:32px;height:32px}.tight .grow{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}.tight .chip{font-size:13px;white-space:nowrap}.tight .soft{font-size:14px}
 .small{padding:5px 12px;border-radius:99px;font-size:13px}.choice{display:flex;gap:6px;align-items:center}li:has(.open) time{display:none}.quiet{border-color:var(--line);background:none}.chip{--c:var(--soft);padding:1px 9px;border-radius:99px;font-size:12px;background:color-mix(in srgb,var(--c) 22%,transparent)}
 .actions{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
 button{font:inherit;cursor:pointer}.actions button{--c:var(--bar);position:relative;overflow:hidden;display:flex;gap:14px;align-items:center;min-height:88px;padding:16px;text-align:left;font:inherit;color:var(--ink);
@@ -39,7 +38,7 @@ background:color-mix(in srgb,var(--c) 5%,var(--card));border:1px solid var(--lin
 button:focus-visible{outline:2px solid var(--c);outline-offset:2px}button:disabled{cursor:default}button:disabled:not(.done) .icon,button:disabled:not(.done) b{opacity:.45}
 .actions button.sure{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,var(--card))}.actions button.done{--c:var(--good);border-color:var(--c)}.actions button.failed{--c:var(--critical);border-color:var(--c)}
 .actions button.sure::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--c);transform-origin:left;animation:left 4s linear forwards}@keyframes left{to{transform:scaleX(0)}}
-@media(max-width:480px){main{padding:12px;gap:12px}section{padding:16px}#recent li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:start}.rows .step{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:start}.step>.go{grid-column:2;justify-self:start}#recent li.soft{display:block}#recent .icon{grid-row:1/3}#recent time{grid-column:2;text-align:left;font-size:13px}#recent .grow{grid-column:2/4}#recent time{align-self:center}#recent .choice{grid-column:3}#recent .choice.open{grid-column:2/4;margin-top:4px}.choice .tag{padding:0 10px}.tag input{width:112px}}
+@media(max-width:480px){main{padding:12px;gap:12px}section{padding:16px}#recent li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:start}.rows .step{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:start}.step>.go{grid-column:2;justify-self:start}#recent li.soft{display:block}#recent .icon{grid-row:1/3}#recent time{grid-column:2;text-align:left;font-size:13px}#recent .grow{grid-column:2/4}#recent time{align-self:center}.tight .chip{padding:1px 8px}#recent .choice{grid-column:3}#recent .choice.open{grid-column:2/4;margin-top:4px}.choice input{width:124px;font-size:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.actions button.sure::after{animation:none}}[hidden]{display:none!important}
 </style></head><body><main>
 <section class="wide" id="status" role="status"><span class="icon" id="sign"></span><div class="grow"><b id="headline"></b><p class="soft" id="detail"></p></div></section>
@@ -52,12 +51,12 @@ button:focus-visible{outline:2px solid var(--c);outline-offset:2px}button:disabl
 <button data-name="test" data-icon="bell" data-post="command" data-body='{"action":"test"}'></button>
 <button data-name="reset" data-icon="bin" data-post="reset" class="danger"></button></div><p id="said" role="status" style="position:absolute;clip-path:inset(50%)"></p></section>
 <section class="wide"><h2 data-t="recent"></h2><ul id="recent" class="rows"></ul></section>
-<section class="wide"><h2 data-t="ignored"></h2><p class="soft lead" data-t="ignoredHelp"></p><div id="ignored" class="tags"></div><p id="wrong" class="soft" role="status"></p></section>
+<section class="wide"><div class="bar"><h2 data-t="ignored"></h2><div id="add" class="choice"></div></div><p class="soft lead" data-t="ignoredHelp"></p><p id="wrong" role="status"></p><ul id="ignored" class="rows tight"></ul></section>
 <section class="wide"><h2 data-t="setup"></h2><ul id="setup" class="rows"></ul></section>
 </main><script>
 "use strict";
 const TEXT={
-en:{ignored:"Ignored devices",ignoredHelp:"They raise no alert, whatever they do. Press ✕ to be alerted again.",nobody:"None",always:"always",left:"%s more min",inOptions:"app configuration",watch:"Alert again for",add:"+ Add a device",address:"IP address",ignore:"Ignore",hour:"1 h",forever:"Always",cancel:"Cancel",already:"Ignored",wrong:"This is not a valid IP address.",guide:"Get alerts on your phone",guideText:"Three steps, about one minute.",lateText:"Home Assistant no longer answers to alerts: check that the Honeypot automation still exists and is turned on.",
+en:{ignored:"Ignored devices",ignoredHelp:"They raise no alert, whatever they do.",nobody:"None: every device raises alerts.",always:"Always",left:"%s more min",inOptions:"App configuration",watch:"Alert again",add:"+ Add a device",address:"IP address",ignore:"Ignore",hour:"1 h",forever:"Always",cancel:"Cancel",already:"Ignored",wrong:"This is not a valid IP address.",guide:"Get alerts on your phone",guideText:"Three steps, about one minute.",lateText:"Home Assistant no longer answers to alerts: check that the Honeypot automation still exists and is turned on.",
 mqttStep:"Install MQTT",mqttHelp:"Install and start the Mosquitto broker app, then add the discovered MQTT integration. This page moves on by itself.",mqttGo:"Install",
 importStep:"Import the automation",importHelp:"Press Preview, then import.",importGo:"Import",phoneStep:"Choose your phone",phoneHelp:"Open the “Honeypot” blueprint in the list, pick your phone and save.",phoneGo:"Open the list",
 testStep:"Send a test",testStepHelp:"You get a notification, and this guide disappears.",testGo:"Send",without:"Continue without MQTT",withoutGo:"Continue",withoutHelp:"Two automations to create instead of one, and no buttons in notifications.",
@@ -65,7 +64,7 @@ alertStep:"Create the “Honeypot - Alerte” automation",lifeStep:"Create the �
 test:"Send a test alert",testHelp:"Checks that notifications reach your phone",testOff:"Set up phone notifications first",reset:"Clear alerts",resetHelp:"Resets counters and history, for good",resetOff:"Nothing to clear",sure:"Tap again to confirm",sent:"Done",testSent:"Sent: check your phone",failed:"Failed. Is the app running?",
 quiet:"All quiet",quietDetail:"Nothing touched the decoys.",last:"Last alert",lost:"No answer from the honeypot",lostDetail:"Check that the app is started.",none:"No alert yet.",
 low:"Low",high:"High",critical:"Critical",notifications:"Phone notifications",heartbeat:"Failure alert",mqtt:"MQTT entities",on:"Set up",off:"Not set up",connected:"Connected",notConnected:"Not connected"},
-fr:{ignored:"Appareils ignorés",ignoredHelp:"Ils ne déclenchent pas d'alerte, quoi qu'ils fassent. Appuyez sur ✕ pour en réactiver un.",nobody:"Aucun",always:"toujours",left:"encore %s min",inOptions:"configuration de l'app",watch:"Réactiver les alertes pour",add:"+ Ajouter un appareil",address:"Adresse IP",ignore:"Ignorer",hour:"1 h",forever:"Toujours",cancel:"Annuler",already:"Ignoré",wrong:"Cette adresse IP n'est pas valide.",guide:"Recevoir les alertes sur votre téléphone",guideText:"Trois étapes, environ une minute.",lateText:"Home Assistant ne répond plus aux alertes : vérifiez que l'automatisation Honeypot existe toujours et qu'elle est activée.",
+fr:{ignored:"Appareils ignorés",ignoredHelp:"Ils ne déclenchent pas d'alerte, quoi qu'ils fassent.",nobody:"Aucun : tous les appareils déclenchent une alerte.",always:"Toujours",left:"Encore %s min",inOptions:"Configuration de l'app",watch:"Réactiver",add:"+ Ajouter un appareil",address:"Adresse IP",ignore:"Ignorer",hour:"1 h",forever:"Toujours",cancel:"Annuler",already:"Ignoré",wrong:"Cette adresse IP n'est pas valide.",guide:"Recevoir les alertes sur votre téléphone",guideText:"Trois étapes, environ une minute.",lateText:"Home Assistant ne répond plus aux alertes : vérifiez que l'automatisation Honeypot existe toujours et qu'elle est activée.",
 mqttStep:"Installer MQTT",mqttHelp:"Installez et démarrez l'app Mosquitto broker, puis ajoutez l'intégration MQTT découverte. Cette page avance toute seule.",mqttGo:"Installer",
 importStep:"Importer l'automatisation",importHelp:"Appuyez sur Aperçu, puis importez.",importGo:"Importer",phoneStep:"Choisir votre téléphone",phoneHelp:"Ouvrez le blueprint « Honeypot » dans la liste, choisissez le téléphone, enregistrez.",phoneGo:"Ouvrir la liste",
 testStep:"Envoyer un test",testStepHelp:"Vous recevez une notification, et ce guide disparaît.",testGo:"Envoyer",without:"Continuer sans MQTT",withoutGo:"Continuer",withoutHelp:"Deux automatisations à créer au lieu d'une, et pas de boutons dans les notifications.",
@@ -166,28 +165,30 @@ function silence(ip,data){
 const close=action=>{const b=press("✕",action);b.classList.add("small","quiet");b.setAttribute("aria-label",t.cancel);return b};
 
 function ignored(data){
-  const box=$("ignored");if(box.querySelector(".open"))return;
-  const tag=(name,detail)=>{const e=el("span",name,"tag");e.append(el("span",detail));return e};
-  const tags=data.ignored.map(d=>{
-    const e=tag(d.ip,d.minutes===null?t.always:t.left.replace("%s",d.minutes)),b=el("button","✕");
-    b.title=t.watch+" "+d.ip;b.setAttribute("aria-label",b.title);b.onclick=()=>ask("command",JSON.stringify({action:"watch",ip:d.ip}))(b);
-    e.append(b);return e;
+  const device=(ip,detail,color,action)=>{
+    const chip=el("span",detail,"chip"),name=el("b",ip);chip.style.setProperty("--c","var("+color+")");
+    return row(icon("mute",color),[name,chip],action);
+  };
+  const list=data.ignored.map(d=>{
+    const b=press(t.watch,ask("command",JSON.stringify({action:"watch",ip:d.ip})));b.classList.add("small");b.setAttribute("aria-label",t.watch+" "+d.ip);
+    return device(d.ip,d.minutes===null?t.always:t.left.replace("%s",d.minutes),d.minutes===null?"--bar":"--warn",b);
   });
-  data.configured.forEach(ip=>tags.push(tag(ip,t.inOptions)));
-  if(!tags.length)tags.push(el("span",t.nobody,"soft"));
+  data.configured.forEach(ip=>list.push(device(ip,t.inOptions,"--soft",el("span"))));
+  $("ignored").replaceChildren(...(list.length?list:[el("li",t.nobody,"soft")]));
+  const box=$("add");if(box.classList.contains("open"))return;
   const add=press(t.add,()=>{
-    const form=el("div",undefined,"choice open"),field=el("span",undefined,"tag"),input=el("input"),done=()=>{form.classList.remove("open");$("wrong").textContent="";drawn="";refresh()};
-    input.placeholder="192.168.1.20";input.setAttribute("aria-label",t.address);input.autocomplete="off";input.spellcheck=false;input.maxLength=45;field.append(input);
+    const input=el("input"),done=()=>{box.classList.remove("open");$("wrong").textContent="";drawn="";refresh()};
+    input.placeholder="192.168.1.20";input.setAttribute("aria-label",t.address);input.autocomplete="off";input.spellcheck=false;input.maxLength=45;
     const run=async body=>{
-      const ip=input.value.trim();
+      const ip=input.value.trim().toLowerCase();
       // Checked by the app: an address it refuses is not in its answer.
-      try{const now=await post("command",JSON.stringify(body(ip)));if(now.ignored.some(d=>d.ip===ip.toLowerCase())||now.ignored.length>data.ignored.length)return done();$("wrong").textContent=t.wrong}
+      try{const now=await post("command",JSON.stringify(body(ip)));if(ip&&now.ignored.some(d=>d.ip===ip))return done();$("wrong").textContent=t.wrong}
       catch{$("wrong").textContent=t.failed}
       input.focus();
     };
-    form.append(field,...durations(run),close(done));add.replaceWith(form);input.focus();
+    box.classList.add("open");box.replaceChildren(input,...durations(run),close(done));input.focus();
   });
-  add.classList.add("small");box.replaceChildren(...tags,add);
+  add.classList.add("small");box.replaceChildren(add);
 }
 let hidden=false;
 try{hidden=localStorage.honeypotGuide==="done"}catch{}

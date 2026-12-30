@@ -89,7 +89,7 @@ ignorer : c'est utile si l'un de vos appareils, un scanner réseau par exemple, 
 | Le panneau, *Appareils ignorés* | **Ajouter un appareil** | 1 h ou toujours |
 | L'onglet Configuration | *Adresses ignorées* | Tant que l'adresse y figure |
 
-« 1 h » s'arrête aussi au redémarrage de l'app. Dans le panneau, **✕** réactive un appareil. L'app
+« 1 h » s'arrête aussi au redémarrage de l'app. Dans le panneau, **Réactiver** annule. L'app
 retient l'**adresse**, pas l'appareil : réservez-lui une adresse fixe dans votre routeur avant de
 l'ignorer pour toujours.
 
