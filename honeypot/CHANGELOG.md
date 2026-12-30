@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- Une seule notion d'appareil ignoré, pour 1 heure ou pour toujours, au lieu de « connu » et « ignoré ».
+- Panneau : ignorer un appareil depuis une alerte ou en tapant son adresse, voir la liste et réactiver
+  chaque appareil.
+
 ## 0.4.0
 
 - Panneau intégré : un interrupteur suffit pour l'afficher dans la barre latérale de Home Assistant.

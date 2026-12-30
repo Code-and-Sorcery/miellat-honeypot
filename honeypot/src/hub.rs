@@ -37,6 +37,8 @@ struct Waiting {
 pub struct Hub {
     lang: Lang,
     ignored: Vec<Network>,
+    /// The same addresses, as written in the options.
+    configured: Vec<String>,
     muted: Mutex<HashMap<IpAddr, Instant>>,
     tracker: Mutex<Tracker>,
     connections: Mutex<HashMap<IpAddr, usize>>,
@@ -77,6 +79,7 @@ impl Hub {
         Ok(Hub {
             lang: options.language,
             ignored: options.networks()?,
+            configured: options.ignored_ips.clone(),
             muted: Mutex::default(),
             tracker: Mutex::new(Tracker::new(Duration::from_secs(options.cooldown_seconds))),
             connections: Mutex::default(),
@@ -259,12 +262,22 @@ impl Hub {
 
     /// Everything the panel shows.
     pub fn panel(&self) -> serde_json::Value {
-        let muted = {
+        let mut ignored: Vec<_> = lock(&self.state)
+            .known
+            .iter()
+            .map(|ip| serde_json::json!({"ip": ip, "minutes": null}))
+            .collect();
+        {
             let mut muted = lock(&self.muted);
             let now = Instant::now();
             muted.retain(|_, until| *until > now);
-            muted.keys().copied().collect::<Vec<_>>()
-        };
+            let mut soonest: Vec<_> = muted.iter().map(|(ip, until)| (*until, *ip)).collect();
+            soonest.sort();
+            ignored.extend(soonest.iter().map(|(until, ip)| {
+                let minutes = (*until - now).as_secs().div_ceil(60);
+                serde_json::json!({"ip": ip, "minutes": minutes})
+            }));
+        }
         let late = lock(&self.waiting)
             .front()
             .is_some_and(|alert| alert.since.elapsed() >= LATE);
@@ -274,7 +287,8 @@ impl Hub {
             "language": if self.lang == Lang::Fr { "fr" } else { "en" },
             "summary": state.summary(now),
             "details": state.details(now),
-            "muted": muted,
+            "ignored": ignored,
+            "configured": self.configured,
             "webhook": self.webhook,
             "heartbeat": self.heartbeat,
             "mqtt": self.online.load(Relaxed),
@@ -300,12 +314,16 @@ impl Hub {
             Test,
             Ignore { ip: IpAddr, minutes: u64 },
             Known { ip: IpAddr },
+            Watch { ip: IpAddr },
             Forget,
             Received { id: u64 },
         }
         match serde_json::from_slice(payload) {
             Ok(Command::Test) => self.test(),
             Ok(Command::Ignore { ip, minutes }) => {
+                if lock(&self.state).known.contains(&ip) {
+                    return; // Already ignored for good.
+                }
                 let minutes = minutes.clamp(1, 7 * 24 * 60);
                 let mut muted = lock(&self.muted);
                 if muted.len() < MAX_MUTED {
@@ -314,16 +332,24 @@ impl Hub {
                 }
             }
             Ok(Command::Known { ip }) => {
+                lock(&self.muted).remove(&ip);
                 if lock(&self.state).add_known(ip) {
-                    println!("{ip} marked as known");
+                    println!("{ip} always ignored");
                     self.save();
                     self.publish_state();
                 }
             }
+            Ok(Command::Watch { ip }) => {
+                lock(&self.muted).remove(&ip);
+                lock(&self.state).known.retain(|known| *known != ip);
+                println!("{ip} no longer ignored");
+                self.save();
+                self.publish_state();
+            }
             Ok(Command::Forget) => {
                 lock(&self.state).known.clear();
                 lock(&self.muted).clear();
-                println!("ignored and known addresses cleared");
+                println!("no more ignored devices");
                 self.save();
                 self.publish_state();
             }

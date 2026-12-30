@@ -36,7 +36,7 @@ blueprint:
               value: critical
     buttons:
       name: Boutons dans la notification
-      description: Ignorer 1 h ou marquer comme connu. Nécessite MQTT et l'app mobile.
+      description: Ignorer l'appareil 1 h ou pour toujours. Nécessite MQTT et l'app mobile.
       default: false
       selector:
         boolean:
@@ -124,7 +124,7 @@ actions:
         {% set urgent = severity == 'critical' %}
         {% set choices = [
           {'action': 'HONEYPOT_IGNORE_' ~ ip, 'title': 'Ignorer 1 h'},
-          {'action': 'HONEYPOT_KNOWN_' ~ ip, 'title': 'Appareil connu'}
+          {'action': 'HONEYPOT_KNOWN_' ~ ip, 'title': 'Toujours ignorer'}
         ] if buttons and ip else [] %}
         {{ {
           'channel': 'Honeypot',

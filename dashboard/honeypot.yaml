@@ -47,4 +47,4 @@ sections:
         name: Envoyer un test
       - type: tile
         entity: sensor.honeypot_known_devices
-        name: Appareils connus
+        name: Toujours ignorés

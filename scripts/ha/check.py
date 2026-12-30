@@ -127,7 +127,7 @@ for other in ("OTHER_APP_BUTTON", "HONEYPOT_KNOWN_", 'HONEYPOT_KNOWN_1.2.3.4","x
 time.sleep(1)
 assert state("sensor.honeypot_known_devices")["state"] == "0"
 call("POST", "/api/events/mobile_app_notification_action", {"action": buttons[1]["action"]})
-wait("'known device' button works", lambda: state("sensor.honeypot_known_devices")["state"] == "1")
+wait("'always ignore' button works", lambda: state("sensor.honeypot_known_devices")["state"] == "1")
 
 
 def total():
@@ -143,7 +143,7 @@ def silent(user):
     return total() == before
 
 
-assert silent("known"), "a known device still raises alerts"
+assert silent("known"), "an ignored device still raises alerts"
 call("POST", "/api/services/button/press", {"entity_id": "button.honeypot_forget"})
 wait("'forget' button works", lambda: state("sensor.honeypot_known_devices")["state"] == "0")
 assert not silent("forgotten"), "alerts do not come back"
@@ -153,7 +153,7 @@ print("ok: 'ignore' button works")
 
 assert "</html>" in panel("/")
 shown = json.loads(panel("/data"))
-assert shown["mqtt"] and shown["webhook"] and shown["heartbeat"] and len(shown["muted"]) == 1, shown
+assert shown["mqtt"] and shown["webhook"] and shown["heartbeat"] and [d["minutes"] for d in shown["ignored"]] == [60], shown
 assert shown["summary"]["alerts_24h"] == total() == len(shown["details"]["recent"]), shown
 try:
     panel("/reset", b"")
@@ -212,8 +212,9 @@ buttons = alert["data"]["actions"]
 assert len(buttons) == 2 and alert["data"]["push"]["interruption-level"] == "active", alert
 wait("extra actions of the single automation run", sent('"single": "high'))
 call("POST", "/api/events/mobile_app_notification_action", {"action": buttons[1]["action"]})
-wait("'known device' button works there too", lambda: json.loads(panel("/data"))["summary"]["known"])
-panel("/command", b'{"action":"forget"}', {"X-Honeypot": "1"})
+ignored = wait("'always ignore' button works there too", lambda: json.loads(panel("/data"))["ignored"])
+assert ignored[0]["minutes"] is None, ignored
+panel("/command", json.dumps({"action": "watch", "ip": ignored[0]["ip"]}).encode(), {"X-Honeypot": "1"})
 
 # An alert raised while Home Assistant restarts must not be lost.
 time.sleep(1.5)

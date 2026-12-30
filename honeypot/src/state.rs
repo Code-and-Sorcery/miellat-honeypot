@@ -1,4 +1,4 @@
-//! Counters and known devices, kept across restarts.
+//! Counters and ignored devices, kept across restarts.
 
 use crate::event::{Event, Service};
 use serde::{Deserialize, Serialize};
@@ -13,6 +13,7 @@ const MAX_RECENT: usize = 20;
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct State {
+    /// Devices ignored for good. The name is kept from the first version.
     pub known: Vec<IpAddr>,
     pub total: u64,
     pub services: BTreeMap<String, u64>,
@@ -79,7 +80,7 @@ impl State {
         true
     }
 
-    /// Forgets every alert, but keeps the setup and the known devices.
+    /// Forgets every alert, but keeps the setup and the ignored devices.
     pub fn reset(&mut self) {
         *self = State {
             known: std::mem::take(&mut self.known),

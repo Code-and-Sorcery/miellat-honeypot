@@ -193,7 +193,8 @@ fn panel_data() {
     lock(&hub.muted).insert("10.0.0.2".parse().unwrap(), Instant::now());
     let data = hub.panel();
     assert_eq!(data["language"], "fr");
-    assert_eq!(data["muted"], serde_json::json!(["10.0.0.1"]));
+    let left = serde_json::json!([{"ip": "10.0.0.1", "minutes": 5}]);
+    assert_eq!(data["ignored"], left);
     assert_eq!(
         (&data["webhook"], &data["heartbeat"], &data["mqtt"]),
         (&false.into(), &true.into(), &false.into())
@@ -277,4 +278,26 @@ fn webhooks_are_created_once() {
     hub.test();
     assert!(hub.next_queued().is_some());
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn ignored_devices() {
+    let hub = hub(&["10.9.0.0/16"]);
+    let ignored = || hub.panel()["ignored"].to_string();
+    assert_eq!(hub.panel()["configured"][0], "10.9.0.0/16");
+    hub.command(br#"{"action":"ignore","ip":"10.0.0.1","minutes":60}"#);
+    hub.command(br#"{"action":"ignore","ip":"10.0.0.2","minutes":5}"#);
+    hub.command(br#"{"action":"known","ip":"10.0.0.3"}"#);
+    let list = r#"[{"ip":"10.0.0.3","minutes":null},{"ip":"10.0.0.2","minutes":5},{"ip":"10.0.0.1","minutes":60}]"#;
+    assert_eq!(ignored(), list, "always first, then the soonest to end");
+    // One device is listed once: "always" wins.
+    hub.command(br#"{"action":"known","ip":"10.0.0.2"}"#);
+    hub.command(br#"{"action":"ignore","ip":"10.0.0.3","minutes":5}"#);
+    assert_eq!(ignored().matches("ip").count(), 3);
+    for (n, left) in [(1, 2), (2, 1), (3, 0)] {
+        let command = format!(r#"{{"action":"watch","ip":"10.0.0.{n}"}}"#);
+        hub.command(command.as_bytes());
+        assert_eq!(ignored().matches("ip").count(), left);
+        assert_eq!(see(&hub, &format!("10.0.0.{n}")), 1, "alerts are back");
+    }
 }

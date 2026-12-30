@@ -207,8 +207,8 @@ fn discovery() -> Value {
     add(
         "known_devices",
         "sensor",
-        "Known devices",
-        "mdi:check-network",
+        "Always ignored devices",
+        "mdi:bell-off",
         merge(
             state("{{ value_json.known | count }}"),
             json!({
@@ -246,8 +246,8 @@ fn discovery() -> Value {
     add(
         "forget",
         "button",
-        "Clear ignored and known devices",
-        "mdi:playlist-remove",
+        "Stop ignoring devices",
+        "mdi:bell-ring",
         json!({
             "command_topic": TOPIC_COMMAND, "payload_press": r#"{"action":"forget"}"#,
             "entity_category": "config",

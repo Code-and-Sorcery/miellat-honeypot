@@ -175,7 +175,7 @@ actions:
                   actions: >-
                     {{ [
                       {'action': 'HONEYPOT_IGNORE_' ~ ip, 'title': 'Ignorer 1 h'},
-                      {'action': 'HONEYPOT_KNOWN_' ~ ip, 'title': 'Appareil connu'}
+                      {'action': 'HONEYPOT_KNOWN_' ~ ip, 'title': 'Toujours ignorer'}
                     ] if ip else [] }}
       - if:
           - condition: template

@@ -15,7 +15,7 @@ Ouvrez le panneau et suivez le guide : importer l'automatisation, choisir votre 
 test. Il disparaît quand tout fonctionne. Aucun ID à inventer, aucun nom technique à taper.
 
 Cette unique automatisation prévient aussi quand le honeypot s'arrête (un honeypot en panne ressemble
-à un réseau sain) et ajoute deux boutons aux notifications : *Ignorer 1 h* et *Appareil connu*. Une
+à un réseau sain) et ajoute deux boutons aux notifications : *Ignorer 1 h* et *Toujours ignorer*. Une
 alerte levée pendant un redémarrage de Home Assistant est renvoyée ensuite.
 
 Il faut l'app **Mosquitto broker** et l'intégration **MQTT** ; le guide le signale si elles manquent.
@@ -77,6 +77,22 @@ Telnet le sont par défaut. Pour les autres, saisissez le port habituel :
 Les événements similaires d'une même adresse sont regroupés pendant 5 minutes (réglable). Une gravité
 plus forte déclenche toujours une nouvelle alerte.
 
+## Appareils ignorés
+
+Un appareil ignoré ne déclenche plus d'alerte, quoi qu'il fasse. La plupart du temps, il n'y a rien à
+ignorer : c'est utile si l'un de vos appareils, un scanner réseau par exemple, donne de fausses alertes.
+
+| Depuis | Comment | Durée |
+|---|---|---|
+| Une notification | *Ignorer 1 h* ou *Toujours ignorer* | Au choix |
+| Le panneau, *Dernières alertes* | **Ignorer** sur l'alerte | 1 h ou toujours |
+| Le panneau, *Appareils ignorés* | **Ajouter un appareil** | 1 h ou toujours |
+| L'onglet Configuration | *Adresses ignorées* | Tant que l'adresse y figure |
+
+« 1 h » s'arrête aussi au redémarrage de l'app. Dans le panneau, **✕** réactive un appareil. L'app
+retient l'**adresse**, pas l'appareil : réservez-lui une adresse fixe dans votre routeur avant de
+l'ignorer pour toujours.
+
 ## Réglages utiles
 
 Les réglages rares sont masqués : activez **Afficher les options de configuration facultatives
@@ -94,6 +110,6 @@ inutilisées** dans l'onglet **Configuration**.
 - Le honeypot **détecte**, il ne bloque rien.
 - Il tourne sur la même machine que Home Assistant. L'isolation est forte, pas absolue.
 - Il ne voit que ce qui touche ses leurres, pas le reste du réseau.
-- Avec MQTT, toute personne ayant accès à votre broker peut faire ignorer une adresse.
+- Avec MQTT, toute personne ayant accès à votre broker peut faire ignorer un appareil.
 - Un leurre identique à un vrai service ne trompe pas un attaquant attentif. Peu importe : sa visite a
   déjà déclenché l'alerte.
