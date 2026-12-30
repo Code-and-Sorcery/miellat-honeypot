@@ -1,0 +1,16 @@
+[advisories]
+yanked = "deny"
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "Unicode-3.0", "BSD-3-Clause", "ISC"]
+unused-allowed-license = "allow"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# TLS would triple the size: only the local network is used.
+deny = [{ crate = "openssl-sys" }, { crate = "ring" }]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

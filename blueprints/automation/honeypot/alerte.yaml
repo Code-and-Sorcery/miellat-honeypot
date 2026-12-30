@@ -1,0 +1,147 @@
+blueprint:
+  name: Honeypot - Alerte
+  description: >-
+    Prévient quand quelqu'un touche au honeypot. Choisissez un ID de webhook long
+    et aléatoire, puis copiez-le dans la configuration de l'app.
+  domain: automation
+  author: Code and Sorcery
+  source_url: https://github.com/Code-and-Sorcery/home-assistant-honeypot/blob/main/blueprints/automation/honeypot/alerte.yaml
+  homeassistant:
+    min_version: "2025.10.0"
+  input:
+    webhook_id:
+      name: ID du webhook
+      description: Même valeur que « ID du webhook d'alerte » dans l'app. À garder secret.
+      selector:
+        text:
+    notify_action:
+      name: Action de notification
+      description: >-
+        Pour un téléphone : notify.mobile_app_ suivi du nom de l'appareil
+        (visible dans Outils de développement > Actions).
+      default: notify.notify
+      selector:
+        text:
+    minimum:
+      name: Gravité minimale
+      default: low
+      selector:
+        select:
+          options:
+            - label: Toute connexion
+              value: low
+            - label: Tentatives d'identification et attaques
+              value: high
+            - label: Attaques seulement
+              value: critical
+    buttons:
+      name: Boutons dans la notification
+      description: Ignorer 1 h ou marquer comme connu. Nécessite MQTT et l'app mobile.
+      default: false
+      selector:
+        boolean:
+    extra_actions:
+      name: Actions en plus
+      description: >-
+        Lampe rouge, sirène, etc. Les variables severity, ip, message et device
+        sont utilisables dans les modèles.
+      default: []
+      selector:
+        action:
+    extra_minimum:
+      name: Gravité minimale pour les actions en plus
+      default: high
+      selector:
+        select:
+          options:
+            - label: Toute connexion
+              value: low
+            - label: Tentatives d'identification et attaques
+              value: high
+            - label: Attaques seulement
+              value: critical
+
+mode: parallel
+max: 20
+
+triggers:
+  - trigger: webhook
+    webhook_id: !input webhook_id
+    allowed_methods: [POST]
+    local_only: true
+
+variables:
+  notify_action: !input notify_action
+  minimum: !input minimum
+  extra_minimum: !input extra_minimum
+  buttons: !input buttons
+  levels: {low: 1, high: 2, critical: 3, test: 4}
+  event_type: "{{ trigger.json.event_type | default('') }}"
+  severity: "{{ trigger.json.severity | default('') }}"
+  ip: "{{ trigger.json.ip or '' }}"
+  # Nom connu de Home Assistant pour cette adresse, si une intégration le fournit.
+  device: >-
+    {{ states.device_tracker | selectattr('attributes.ip', 'defined')
+       | selectattr('attributes.ip', 'eq', ip) | map(attribute='name') | first | default('')
+       if ip else '' }}
+  title: "{{ trigger.json.title | default('Honeypot') }}"
+  message: >-
+    {{ trigger.json.message | default('') }}{{ ' (' ~ device ~ ')' if device else '' }}
+  # Identifiants propres à cette notification, pour reconnaître ses boutons.
+  uid: "{{ now().timestamp() | int }}_{{ range(10000, 99999) | random }}"
+  ignore_id: "HONEYPOT_IGNORE_{{ uid }}"
+  known_id: "HONEYPOT_KNOWN_{{ uid }}"
+
+conditions:
+  - condition: template
+    value_template: "{{ levels.get(severity, 0) >= levels[minimum] }}"
+
+actions:
+  - action: "{{ notify_action }}"
+    continue_on_error: true
+    data:
+      title: "{{ title }}"
+      message: "{{ message }}"
+      data: >-
+        {% set urgent = severity == 'critical' %}
+        {% set choices = [
+          {'action': ignore_id, 'title': 'Ignorer 1 h'},
+          {'action': known_id, 'title': 'Appareil connu'}
+        ] if buttons and ip else [] %}
+        {{ {
+          'channel': 'Honeypot',
+          'importance': 'high',
+          'ttl': 0,
+          'priority': 'high',
+          'push': {'interruption-level': 'time-sensitive' if urgent else 'active'},
+          'actions': choices
+        } }}
+  - if:
+      - condition: template
+        value_template: >-
+          {{ severity != 'test' and levels.get(severity, 0) >= levels[extra_minimum] }}
+    then: !input extra_actions
+  - if:
+      - condition: template
+        value_template: "{{ buttons and ip != '' }}"
+    then:
+      - wait_for_trigger:
+          - trigger: event
+            event_type: mobile_app_notification_action
+            event_data:
+              action: "{{ ignore_id }}"
+            id: ignore
+          - trigger: event
+            event_type: mobile_app_notification_action
+            event_data:
+              action: "{{ known_id }}"
+            id: known
+        timeout: "12:00:00"
+        continue_on_timeout: false
+      - action: mqtt.publish
+        data:
+          topic: honeypot/command
+          qos: 1
+          payload: >-
+            {{ ({'action': 'known', 'ip': ip} if wait.trigger.id == 'known'
+                else {'action': 'ignore', 'ip': ip, 'minutes': 60}) | to_json }}

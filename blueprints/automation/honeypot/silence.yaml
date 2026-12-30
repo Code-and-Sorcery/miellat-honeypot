@@ -1,0 +1,52 @@
+blueprint:
+  name: Honeypot - Silence
+  description: >-
+    Prévient quand le honeypot ne donne plus signe de vie : un honeypot en panne
+    ressemble à un réseau sain. L'app envoie un signal toutes les 5 minutes.
+  domain: automation
+  author: Code and Sorcery
+  source_url: https://github.com/Code-and-Sorcery/home-assistant-honeypot/blob/main/blueprints/automation/honeypot/silence.yaml
+  homeassistant:
+    min_version: "2025.10.0"
+  input:
+    webhook_id:
+      name: ID du webhook de signal de vie
+      description: Même valeur que dans l'app, différente de celle du webhook d'alerte.
+      selector:
+        text:
+    notify_action:
+      name: Action de notification
+      default: notify.notify
+      selector:
+        text:
+    minutes:
+      name: Durée de silence avant alerte
+      default: 15
+      selector:
+        number:
+          min: 6
+          max: 120
+          unit_of_measurement: min
+
+# Chaque signal relance le compte à rebours.
+mode: restart
+max_exceeded: silent
+
+triggers:
+  - trigger: webhook
+    webhook_id: !input webhook_id
+    allowed_methods: [POST]
+    local_only: true
+  - trigger: homeassistant
+    event: start
+
+variables:
+  notify_action: !input notify_action
+
+actions:
+  - delay:
+      minutes: !input minutes
+  - action: "{{ notify_action }}"
+    data:
+      title: "Honeypot : plus de signal"
+      message: L'app Honeypot ne répond plus. Vérifiez qu'elle est démarrée.

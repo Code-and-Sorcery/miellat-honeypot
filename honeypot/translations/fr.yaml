@@ -1,0 +1,41 @@
+configuration:
+  language:
+    name: "Langue"
+    description: "Langue des messages d'alerte."
+  profile:
+    name: "Profil du leurre"
+    description: "Ce que l'appareil prétend être : un NAS, une caméra ou une imprimante."
+  webhook_id:
+    name: "ID du webhook d'alerte"
+    description: "Même ID que dans l'automatisation « Honeypot - Alerte ». À garder secret."
+  heartbeat_webhook_id:
+    name: "ID du webhook de signal de vie"
+    description: "Même ID que dans l'automatisation « Honeypot - Silence ». Différent de celui d'alerte."
+  homeassistant_url:
+    name: "URL de Home Assistant"
+    description: "Utile seulement si Home Assistant n'utilise pas le port 8123. Commence par http://."
+  mqtt:
+    name: "Entités MQTT"
+    description: "Crée capteurs et boutons quand une app de broker MQTT est installée."
+  ignored_ips:
+    name: "Adresses ignorées"
+    description: "Adresses ou réseaux qui ne déclenchent jamais d'alerte, ex. 192.168.1.10 ou 192.168.1.0/28."
+  cooldown_seconds:
+    name: "Délai de regroupement"
+    description: "Durée, en secondes, pendant laquelle les événements similaires d'une adresse sont regroupés."
+  test_on_start:
+    name: "Test au démarrage"
+    description: "Envoie une alerte de test à chaque démarrage de l'app."
+network:
+  8080/tcp: "Leurre : page web (HTTP). Port habituel : 80"
+  2121/tcp: "Leurre : FTP. Port habituel : 21"
+  2323/tcp: "Leurre : Telnet. Port habituel : 23"
+  2222/tcp: "Leurre : SSH. Port habituel : 22"
+  4450/tcp: "Leurre : partage Windows (SMB). Port habituel : 445"
+  3390/tcp: "Leurre : bureau à distance (RDP). Port habituel : 3389"
+  5901/tcp: "Leurre : VNC. Port habituel : 5900"
+  3307/tcp: "Leurre : MySQL. Port habituel : 3306"
+  6380/tcp: "Leurre : Redis. Port habituel : 6379"
+  1884/tcp: "Leurre : MQTT. Port habituel : 1883"
+  9101/tcp: "Leurre : imprimante. Port habituel : 9100"
+  8554/tcp: "Leurre : caméra RTSP. Port habituel : 554"

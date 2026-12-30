@@ -1,0 +1,40 @@
+default_config:
+http:
+  server_port: 8123
+rest_command:
+  sink:
+    url: http://sink:8000/
+    method: post
+    content_type: application/json
+    payload: "{{ payload | to_json }}"
+script:
+  sink:
+    mode: parallel
+    max: 50
+    sequence:
+      - action: rest_command.sink
+        data:
+          payload: {title: "{{ title }}", message: "{{ message }}", data: "{{ data | default({}) }}"}
+automation:
+  - id: alert
+    alias: alert
+    use_blueprint:
+      path: honeypot/alerte.yaml
+      input:
+        webhook_id: test-alert
+        notify_action: script.sink
+        buttons: true
+        extra_actions:
+          - action: rest_command.sink
+            data:
+              payload: {extra: "{{ severity }} {{ ip }}"}
+  - id: silence
+    alias: silence
+    use_blueprint:
+      path: honeypot/silence.yaml
+      input: {webhook_id: test-beat, notify_action: script.sink, minutes: 0.2}
+  - id: weekly
+    alias: weekly
+    use_blueprint:
+      path: honeypot/resume.yaml
+      input: {notify_action: script.sink}

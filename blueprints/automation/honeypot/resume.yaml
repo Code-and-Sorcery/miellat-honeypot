@@ -1,0 +1,72 @@
+blueprint:
+  name: Honeypot - Résumé hebdomadaire
+  description: Envoie le nombre d'alertes de la semaine. Nécessite les entités MQTT.
+  domain: automation
+  author: Code and Sorcery
+  source_url: https://github.com/Code-and-Sorcery/home-assistant-honeypot/blob/main/blueprints/automation/honeypot/resume.yaml
+  homeassistant:
+    min_version: "2025.10.0"
+  input:
+    alerts:
+      name: Capteur d'alertes sur 7 jours
+      default: sensor.honeypot_alerts_7d
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              integration: mqtt
+    last_ip:
+      name: Capteur de dernière adresse
+      default: sensor.honeypot_last_ip
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              integration: mqtt
+    notify_action:
+      name: Action de notification
+      default: notify.notify
+      selector:
+        text:
+    day:
+      name: Jour
+      default: mon
+      selector:
+        select:
+          options:
+            - {label: Lundi, value: mon}
+            - {label: Mardi, value: tue}
+            - {label: Mercredi, value: wed}
+            - {label: Jeudi, value: thu}
+            - {label: Vendredi, value: fri}
+            - {label: Samedi, value: sat}
+            - {label: Dimanche, value: sun}
+    time:
+      name: Heure
+      default: "09:00:00"
+      selector:
+        time:
+
+triggers:
+  - trigger: time
+    at: !input time
+
+variables:
+  notify_action: !input notify_action
+  alerts: !input alerts
+  last_ip: !input last_ip
+
+conditions:
+  - condition: time
+    weekday: !input day
+
+actions:
+  - action: "{{ notify_action }}"
+    data:
+      title: "Honeypot : résumé de la semaine"
+      message: >-
+        {% set n = states(alerts) %}
+        {% if n in ['unknown', 'unavailable'] %}Honeypot indisponible : aucun chiffre cette semaine.
+        {% elif n | int(0) == 0 %}Aucune alerte en 7 jours.
+        {% else %}{{ n }} alerte(s) en 7 jours. Dernière adresse : {{ states(last_ip) }}.
+        {% endif %}

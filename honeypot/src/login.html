@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>{{title}}</title><style>
+body{font:15px system-ui,sans-serif;background:#1d2a3a;display:grid;place-items:center;min-height:100vh;margin:0}
+form{background:#fff;padding:32px;border-radius:6px;width:280px}h1{font-size:20px;margin:0 0 20px}
+input,button{box-sizing:border-box;width:100%;padding:10px;margin-bottom:12px;border:1px solid #bbb;border-radius:4px;font:inherit}
+button{background:#1769aa;color:#fff;border:0}
+</style></head><body><form method="post" action="/login"><h1>{{title}}</h1>
+<input name="username" placeholder="Username" aria-label="Username" autocomplete="off" required>
+<input name="password" type="password" placeholder="Password" aria-label="Password" autocomplete="off" required>
+<button>Sign in</button></form></body></html>
