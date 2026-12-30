@@ -171,30 +171,43 @@ wait("40 alerts in a row all reach the phone",
      lambda: sum(m.get("title") == "flood" for m in sink()) == 40, 15)
 
 # The single automation, created like in the interface, with a real mobile app device.
-call("POST", "/api/mobile_app/registrations", {
-    "app_id": "test", "app_name": "test", "app_version": "1", "device_name": "Test phone", "device_id": "test-phone",
-    "manufacturer": "t", "model": "t", "os_name": "t", "os_version": "1", "supports_encryption": False,
-    "app_data": {"push_token": "push-test", "push_url": "http://sink:8000/push"}})
-phone = wait("the phone is registered", lambda: call(
-    "POST", "/api/template", {"template": "{{ device_id('Test phone') or '' }}"}))
+def register(name, token):
+    call("POST", "/api/mobile_app/registrations", {
+        "app_id": "test", "app_name": "test", "app_version": "1", "device_name": name, "device_id": token,
+        "manufacturer": "t", "model": "t", "os_name": "t", "os_version": "1", "supports_encryption": False,
+        "app_data": {"push_token": token, "push_url": "http://sink:8000/push"}})
+    return wait(f"{name} is registered", lambda: call(
+        "POST", "/api/template", {"template": "{{ device_id('" + name + "') or '' }}"}))
+
+
+def single(phone):
+    call("POST", "/api/config/automation/config/single", {"alias": "single", "use_blueprint": {
+        "path": "honeypot/honeypot.yaml", "input": {"phone": phone, "offline_minutes": 0.1, "extra_actions": [
+            {"action": "rest_command.sink", "data": {"payload": {"single": "{{ severity }} {{ ip }}"}}}]}}})
+
+
+phones = [register("Test phone", "push-test"), register("Téléphone de Léa", "push-second")]
 assert not json.loads(panel("/data"))["linked"]
-call("POST", "/api/config/automation/config/single", {"alias": "single", "use_blueprint": {
-    "path": "honeypot/honeypot.yaml", "input": {"phone": phone, "offline_minutes": 0.1, "extra_actions": [
-        {"action": "rest_command.sink", "data": {"payload": {"single": "{{ severity }} {{ ip }}"}}}]}}})
+single(phones[0])  # A single phone, as saved by the first version.
 wait("the single blueprint is loaded", lambda: state("automation.single")["state"] == "on")
 
 
-def pushed(text):
-    return lambda: next((m for m in sink() if m.get("push_token") == "push-test"
+def pushed(text, token="push-test"):
+    return lambda: next((m for m in sink() if m.get("push_token") == token
                          and text in json.dumps(m, ensure_ascii=False)), None)
 
 
 panel("/command", b'{"action":"test"}', {"X-Honeypot": "1"})
 wait("the test reaches the chosen phone", pushed("Alerte de test"))
 wait("the panel knows that the automation works", lambda: json.loads(panel("/data"))["linked"])
+assert not pushed("Alerte de test", "push-second")(), "a phone that was not chosen"
+single(phones)
+time.sleep(2)
 panel("/command", b'{"action":"forget"}', {"X-Honeypot": "1"})
 login("single")
 alert = wait("a login attempt reaches the chosen phone", pushed("« single »"))
+second = wait("and the second one", pushed("« single »", "push-second"))
+assert second["data"] == alert["data"], second
 buttons = alert["data"]["actions"]
 assert len(buttons) == 2 and alert["data"]["push"]["interruption-level"] == "active", alert
 wait("extra actions of the single automation run", sent('"single": "high'))
@@ -223,5 +236,6 @@ assert not sent("secret-word")(), "password leaked"
 open("/log/stop", "w").close()
 wait("stopping is noticed over MQTT", lambda: state("binary_sensor.honeypot_running")["state"] == "off")
 wait("silence is reported", sent("ne répond plus"))
-wait("the single automation reports it too", pushed("ne répond plus"))
+for token in ("push-test", "push-second"):
+    wait(f"the single automation reports it to {token}", pushed("ne répond plus", token))
 print("ALL OK")

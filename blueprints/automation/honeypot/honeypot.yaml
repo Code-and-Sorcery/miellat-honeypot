@@ -2,7 +2,7 @@ blueprint:
   name: Honeypot
   description: >-
     Prévient sur votre téléphone quand quelqu'un touche au honeypot, ou quand le honeypot
-    s'arrête. Choisissez le téléphone, enregistrez : c'est tout. Nécessite MQTT.
+    s'arrête. Choisissez un ou plusieurs téléphones, enregistrez : c'est tout. Nécessite MQTT.
   domain: automation
   author: Code and Sorcery
   source_url: https://github.com/Code-and-Sorcery/home-assistant-honeypot/blob/main/blueprints/automation/honeypot/honeypot.yaml
@@ -10,10 +10,11 @@ blueprint:
     min_version: "2025.10.0"
   input:
     phone:
-      name: Téléphone à prévenir
-      description: Un appareil sur lequel l'app mobile Home Assistant est installée.
+      name: Téléphones à prévenir
+      description: Un ou plusieurs appareils sur lesquels l'app mobile Home Assistant est installée.
       selector:
         device:
+          multiple: true
           filter:
             - integration: mobile_app
     options:
@@ -89,6 +90,15 @@ triggers:
     event_type: mobile_app_notification_action
 
 variables:
+  phones: !input phone
+  # Actions de notification des téléphones choisis. Les premières automatisations n'en ont qu'un.
+  notify_actions: >-
+    {% set found = namespace(actions=[]) %}
+    {% for phone in ([phones] if phones is string else phones) %}
+      {% set found.actions = found.actions
+         + ['notify.' ~ slugify('mobile_app_' ~ device_attr(phone, 'name'))] %}
+    {% endfor %}
+    {{ found.actions }}
   minimum: !input minimum
   extra_minimum: !input extra_minimum
   levels: {low: 1, high: 2, critical: 3, test: 4}
@@ -128,11 +138,14 @@ actions:
           - condition: trigger
             id: offline
         sequence:
-          - device_id: !input phone
-            domain: mobile_app
-            type: notify
-            title: "Honeypot : arrêté"
-            message: L'app Honeypot ne répond plus. Vérifiez qu'elle est démarrée.
+          - repeat:
+              for_each: "{{ notify_actions }}"
+              sequence:
+                - action: "{{ repeat.item }}"
+                  continue_on_error: true
+                  data:
+                    title: "Honeypot : arrêté"
+                    message: L'app Honeypot ne répond plus. Vérifiez qu'elle est démarrée.
     default:
       # Accusé de réception : sans lui, l'app renvoie l'alerte (Home Assistant redémarrait).
       - action: mqtt.publish
@@ -143,24 +156,27 @@ actions:
           payload: "{{ {'action': 'received', 'id': data.id} | to_json }}"
       - condition: template
         value_template: "{{ levels.get(severity, 0) >= levels[minimum] }}"
-      - device_id: !input phone
-        domain: mobile_app
-        type: notify
-        continue_on_error: true
-        title: "{{ data.title | default('Honeypot') }}"
-        message: "{{ message }}"
-        data:
-          channel: Honeypot
-          importance: high
-          ttl: 0
-          priority: high
-          push:
-            interruption-level: "{{ 'time-sensitive' if severity == 'critical' else 'active' }}"
-          actions: >-
-            {{ [
-              {'action': 'HONEYPOT_IGNORE_' ~ ip, 'title': 'Ignorer 1 h'},
-              {'action': 'HONEYPOT_KNOWN_' ~ ip, 'title': 'Appareil connu'}
-            ] if ip else [] }}
+      # Un téléphone injoignable n'empêche pas de prévenir les autres.
+      - repeat:
+          for_each: "{{ notify_actions }}"
+          sequence:
+            - action: "{{ repeat.item }}"
+              continue_on_error: true
+              data:
+                title: "{{ data.title | default('Honeypot') }}"
+                message: "{{ message }}"
+                data:
+                  channel: Honeypot
+                  importance: high
+                  ttl: 0
+                  priority: high
+                  push:
+                    interruption-level: "{{ 'time-sensitive' if severity == 'critical' else 'active' }}"
+                  actions: >-
+                    {{ [
+                      {'action': 'HONEYPOT_IGNORE_' ~ ip, 'title': 'Ignorer 1 h'},
+                      {'action': 'HONEYPOT_KNOWN_' ~ ip, 'title': 'Appareil connu'}
+                    ] if ip else [] }}
       - if:
           - condition: template
             value_template: >-
