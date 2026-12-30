@@ -17,7 +17,7 @@ fn networks() {
 #[test]
 fn options() {
     let o = Options::parse(r#"{"language":"fr","webhook_id":""}"#).unwrap();
-    assert_eq!(o.language, Lang::Fr);
+    assert_eq!(o.language, Some(Lang::Fr));
     assert_eq!(o.webhook_id, None);
     assert_eq!(o.cooldown_seconds, 300);
     assert!(Options::parse(r#"{"webhook_id":"a b"}"#).is_err());
@@ -35,4 +35,13 @@ fn invalid_networks_and_json() {
     assert_eq!(o.networks().unwrap().len(), 1);
     let o = Options::parse(r#"{"ignored_ips":["bad"]}"#).unwrap();
     assert!(o.networks().is_err());
+}
+
+#[test]
+fn language() {
+    let language = |json| Options::parse(json).map(|o| o.language);
+    assert_eq!(language("{}"), Ok(None));
+    assert_eq!(language(r#"{"language":"auto"}"#), Ok(None));
+    assert_eq!(language(r#"{"language":"fr"}"#), Ok(Some(Lang::Fr)));
+    assert!(language(r#"{"language":"xx"}"#).is_err());
 }

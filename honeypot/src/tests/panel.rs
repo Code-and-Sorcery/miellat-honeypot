@@ -45,6 +45,9 @@ async fn pages() {
     let data: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(data["summary"]["total"], 1);
     assert_eq!(data["details"]["recent"][0]["ip"], "10.0.0.1");
+    let (_, body) = ask(address, "GET /alerts HTTP/1.1\r\n\r\n").await;
+    let alerts: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(alerts[0]["ip"], "10.0.0.1");
     let (head, _) = ask(address, "GET /other HTTP/1.1\r\n\r\n").await;
     assert!(head.starts_with("HTTP/1.1 404"));
 }

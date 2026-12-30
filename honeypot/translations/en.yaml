@@ -1,7 +1,7 @@
 configuration:
   language:
     name: "Language"
-    description: "Language of alert messages."
+    description: "auto: the language of Home Assistant, read when the panel is opened. English is used for other languages than French."
   profile:
     name: "Decoy profile"
     description: "What the device pretends to be: a NAS, a camera or a printer."

@@ -1,10 +1,12 @@
 //! Central point: every observation goes in, alerts go out.
 
 use crate::config::{Network, Options};
-use crate::event::{Event, Kind, Lang, Service, unix_now};
+use crate::event::{Event, Kind, Lang, Service, iso8601, text, unix_now};
 use crate::state::State;
 use crate::tracker::Tracker;
 use rumqttc::{AsyncClient, QoS};
+use serde::Deserialize;
+use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
 use std::io::Read;
 use std::net::IpAddr;
@@ -18,6 +20,8 @@ const MAX_CONNECTIONS: usize = 64;
 const MAX_CONNECTIONS_PER_IP: usize = 8;
 const MAX_QUEUE: usize = 200;
 const MAX_MUTED: usize = 256;
+/// In minutes. A longer pause would be forgotten: decoys can be turned off instead.
+const MAX_PAUSE: u64 = 24 * 60;
 /// Fewer than what the MQTT client and the automation can take at once.
 const MAX_RESENT: usize = 32;
 
@@ -25,8 +29,66 @@ pub const TOPIC_STATE: &str = "honeypot/state";
 pub const TOPIC_EVENT: &str = "honeypot/event";
 /// Read by the automation, which answers with a "received" command.
 pub const TOPIC_NOTIFY: &str = "honeypot/notify";
+/// Answers to the commands received over MQTT.
+pub const TOPIC_RESULT: &str = "honeypot/result";
+/// Version of the messages, raised when a change breaks automations.
+const API: u8 = 1;
 /// Without an answer after this time, the automation is probably missing.
 const LATE: Duration = Duration::from_secs(120);
+
+/// End of a pause or of an ignored device: for this process, and for people.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct End {
+    at: Instant,
+    unix: u64,
+}
+
+impl End {
+    fn after(minutes: u64) -> Self {
+        End {
+            at: Instant::now() + Duration::from_secs(minutes * 60),
+            unix: unix_now() + minutes * 60,
+        }
+    }
+
+    fn minutes(self) -> u64 {
+        let left = self.at.saturating_duration_since(Instant::now());
+        left.as_secs().div_ceil(60)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case")]
+enum Command {
+    Test,
+    Ignore {
+        ip: IpAddr,
+        minutes: u64,
+    },
+    #[serde(alias = "ignore_always")]
+    Known {
+        ip: IpAddr,
+    },
+    Watch {
+        ip: IpAddr,
+    },
+    Forget,
+    Pause {
+        minutes: u64,
+    },
+    Resume,
+    Decoy {
+        service: Service,
+        on: bool,
+    },
+    Clear,
+    Language {
+        language: Lang,
+    },
+    Received {
+        id: u64,
+    },
+}
 
 struct Waiting {
     id: u64,
@@ -35,11 +97,15 @@ struct Waiting {
 }
 
 pub struct Hub {
-    lang: Lang,
+    /// Chosen in the options, whatever Home Assistant uses.
+    forced: Option<Lang>,
     ignored: Vec<Network>,
     /// The same addresses, as written in the options.
     configured: Vec<String>,
-    muted: Mutex<HashMap<IpAddr, Instant>>,
+    muted: Mutex<HashMap<IpAddr, End>>,
+    paused: Mutex<Option<End>>,
+    /// Last state sent to Home Assistant.
+    published: Mutex<String>,
     tracker: Mutex<Tracker>,
     connections: Mutex<HashMap<IpAddr, usize>>,
     pub state: Mutex<State>,
@@ -77,10 +143,12 @@ impl Drop for Slot {
 impl Hub {
     pub fn new(options: &Options, state_path: PathBuf) -> Result<Self, String> {
         Ok(Hub {
-            lang: options.language,
+            forced: options.language,
             ignored: options.networks()?,
             configured: options.ignored_ips.clone(),
             muted: Mutex::default(),
+            paused: Mutex::default(),
+            published: Mutex::default(),
             tracker: Mutex::new(Tracker::new(Duration::from_secs(options.cooldown_seconds))),
             connections: Mutex::default(),
             state: Mutex::new(State::load(&state_path)),
@@ -94,6 +162,11 @@ impl Hub {
             waiting: Mutex::default(),
             last_id: AtomicU64::new(0),
         })
+    }
+
+    pub fn lang(&self) -> Lang {
+        let learned = lock(&self.state).language;
+        self.forced.or(learned).unwrap_or_default()
     }
 
     pub fn slot(self: &Arc<Self>, ip: IpAddr) -> Option<Slot> {
@@ -118,8 +191,58 @@ impl Hub {
         }
         let mut muted = lock(&self.muted);
         let now = Instant::now();
-        muted.retain(|_, until| *until > now);
+        muted.retain(|_, end| end.at > now);
         muted.contains_key(&ip)
+    }
+
+    #[cfg(test)]
+    pub fn understands(&self, order: &str) -> bool {
+        let value: Value = serde_json::from_str(order).unwrap();
+        Command::deserialize(&value).is_ok()
+    }
+
+    /// Makes every temporary exception end now.
+    #[cfg(test)]
+    pub fn end_ignored(&self) {
+        lock(&self.muted).clear();
+    }
+
+    pub fn decoy_on(&self, service: Service) -> bool {
+        !lock(&self.state).off.contains(&service)
+    }
+
+    fn paused(&self) -> Option<End> {
+        lock(&self.paused).filter(|end| end.at > Instant::now())
+    }
+
+    /// Ignored devices: always first, then the soonest to end.
+    fn ignored(&self) -> Vec<(IpAddr, Option<End>)> {
+        let known = lock(&self.state).known.clone();
+        let mut muted = lock(&self.muted);
+        let now = Instant::now();
+        muted.retain(|_, end| end.at > now);
+        let mut muted: Vec<_> = muted.iter().map(|(ip, end)| (*ip, Some(*end))).collect();
+        muted.sort_by_key(|(ip, end)| (*end, *ip));
+        known
+            .into_iter()
+            .map(|ip| (ip, None))
+            .chain(muted)
+            .collect()
+    }
+
+    /// What Home Assistant reads.
+    fn summary(&self) -> Value {
+        let date = |end: End| iso8601(end.unix);
+        let ignored = self.ignored().into_iter();
+        let ignored: Vec<_> = ignored
+            .map(|(ip, end)| json!({"ip": ip, "until": end.map(date)}))
+            .collect();
+        let mut summary = lock(&self.state).summary(unix_now());
+        summary["api"] = API.into();
+        summary["language"] = json!(self.lang());
+        summary["ignored"] = ignored.into();
+        summary["paused_until"] = self.paused().map(date).into();
+        summary
     }
 
     pub fn observe(
@@ -130,7 +253,7 @@ impl Hub {
         username: Option<String>,
         detail: Option<String>,
     ) {
-        if self.is_ignored(ip) {
+        if self.paused().is_some() || self.is_ignored(ip) {
             return;
         }
         let alerts = lock(&self.tracker).observe(Instant::now(), ip, service, kind);
@@ -140,14 +263,22 @@ impl Hub {
                 Kind::PortScan => (None, None),
                 _ => (username.clone(), detail.clone()),
             };
-            let event = Event::new(kind, service, Some(ip), user, detail, grouped, self.lang);
+            let event = Event::new(kind, service, Some(ip), user, detail, grouped, self.lang());
             lock(&self.state).record(unix_now(), &event);
             self.send(event);
         }
     }
 
     pub fn test(&self) {
-        self.send(Event::new(Kind::Test, None, None, None, None, 0, self.lang));
+        self.send(Event::new(
+            Kind::Test,
+            None,
+            None,
+            None,
+            None,
+            0,
+            self.lang(),
+        ));
     }
 
     fn send(&self, event: Event) {
@@ -190,8 +321,9 @@ impl Hub {
         if self.online.load(Relaxed)
             && let Some(client) = self.mqtt.get()
         {
-            let mut alert = serde_json::json!(event);
+            let mut alert = json!(event);
             alert["id"] = id.into();
+            alert["language"] = json!(self.lang());
             let _ = client.try_publish(TOPIC_NOTIFY, QoS::AtLeastOnce, false, alert.to_string());
         }
     }
@@ -229,8 +361,17 @@ impl Hub {
 
     pub fn publish_state(&self) {
         if let Some(client) = self.mqtt.get() {
-            let summary = lock(&self.state).summary(unix_now()).to_string();
+            let summary = self.summary().to_string();
+            lock(&self.published).clone_from(&summary);
             let _ = client.try_publish(TOPIC_STATE, QoS::AtLeastOnce, true, summary);
+        }
+    }
+
+    /// Tells Home Assistant when a pause or an ignored device has come to its end.
+    pub fn refresh_state(&self) {
+        let summary = self.summary().to_string();
+        if self.online.load(Relaxed) && *lock(&self.published) != summary {
+            self.publish_state();
         }
     }
 
@@ -260,33 +401,28 @@ impl Hub {
         }
     }
 
+    pub fn alerts(&self) -> Value {
+        lock(&self.state).alerts()
+    }
+
     /// Everything the panel shows.
-    pub fn panel(&self) -> serde_json::Value {
-        let mut ignored: Vec<_> = lock(&self.state)
-            .known
-            .iter()
-            .map(|ip| serde_json::json!({"ip": ip, "minutes": null}))
+    pub fn panel(&self) -> Value {
+        let ignored = self.ignored().into_iter();
+        let ignored: Vec<_> = ignored
+            .map(|(ip, end)| json!({"ip": ip, "minutes": end.map(End::minutes)}))
             .collect();
-        {
-            let mut muted = lock(&self.muted);
-            let now = Instant::now();
-            muted.retain(|_, until| *until > now);
-            let mut soonest: Vec<_> = muted.iter().map(|(ip, until)| (*until, *ip)).collect();
-            soonest.sort();
-            ignored.extend(soonest.iter().map(|(until, ip)| {
-                let minutes = (*until - now).as_secs().div_ceil(60);
-                serde_json::json!({"ip": ip, "minutes": minutes})
-            }));
-        }
+        let summary = self.summary();
+        let language = self.lang();
         let late = lock(&self.waiting)
             .front()
             .is_some_and(|alert| alert.since.elapsed() >= LATE);
         let mut state = lock(&self.state);
-        let now = unix_now();
-        serde_json::json!({
-            "language": if self.lang == Lang::Fr { "fr" } else { "en" },
-            "summary": state.summary(now),
-            "details": state.details(now),
+        json!({
+            "language": language,
+            "forced": self.forced.is_some(),
+            "summary": summary,
+            "paused": self.paused().map(End::minutes),
+            "details": state.details(unix_now()),
             "ignored": ignored,
             "configured": self.configured,
             "webhook": self.webhook,
@@ -298,71 +434,135 @@ impl Hub {
         })
     }
 
-    /// Only offered by the panel: over MQTT, an intruder could use it to hide.
-    pub fn reset(&self) {
-        lock(&self.state).reset();
-        println!("alerts and counters cleared");
-        self.save();
-        self.publish_state();
+    /// Commands sent by the panel, or by Home Assistant over MQTT, which gets an answer.
+    pub fn command(&self, payload: &[u8], remote: bool) {
+        let value: Value = serde_json::from_slice(payload).unwrap_or_default();
+        let result = Command::deserialize(&value)
+            .map_err(text)
+            .and_then(|command| self.run(command, remote));
+        if let Err(e) = &result {
+            eprintln!("command refused: {e}");
+        }
+        if remote
+            && value["action"] != "received"
+            && let Some(client) = self.mqtt.get()
+        {
+            let answer = json!({
+                "action": value["action"],
+                "request": value["request"],
+                "ok": result.is_ok(),
+                "error": result.err(),
+            });
+            let _ = client.try_publish(TOPIC_RESULT, QoS::AtLeastOnce, false, answer.to_string());
+        }
     }
 
-    /// Commands sent by the panel, or by Home Assistant over MQTT.
-    pub fn command(&self, payload: &[u8]) {
-        #[derive(serde::Deserialize)]
-        #[serde(tag = "action", rename_all = "snake_case")]
-        enum Command {
-            Test,
-            Ignore { ip: IpAddr, minutes: u64 },
-            Known { ip: IpAddr },
-            Watch { ip: IpAddr },
-            Forget,
-            Received { id: u64 },
-        }
-        match serde_json::from_slice(payload) {
-            Ok(Command::Test) => self.test(),
-            Ok(Command::Ignore { ip, minutes }) => {
-                if lock(&self.state).known.contains(&ip) {
-                    return; // Already ignored for good.
-                }
-                let minutes = minutes.clamp(1, 7 * 24 * 60);
-                let mut muted = lock(&self.muted);
-                if muted.len() < MAX_MUTED {
-                    muted.insert(ip, Instant::now() + Duration::from_secs(minutes * 60));
-                    println!("{ip} ignored for {minutes} min");
-                }
+    fn run(&self, command: Command, remote: bool) -> Result<(), String> {
+        // Whoever reaches the broker could hide with these: the phone is told.
+        let announce = |fr: String, en: String| {
+            if remote {
+                let text = if self.lang() == Lang::Fr { fr } else { en };
+                let kind = Kind::Setting;
+                self.send(Event::new(
+                    kind,
+                    None,
+                    None,
+                    None,
+                    Some(text),
+                    0,
+                    self.lang(),
+                ));
             }
-            Ok(Command::Known { ip }) => {
-                lock(&self.muted).remove(&ip);
-                if lock(&self.state).add_known(ip) {
-                    println!("{ip} always ignored");
-                    self.save();
-                    self.publish_state();
-                }
+        };
+        match command {
+            Command::Test => {
+                self.test();
+                return Ok(());
             }
-            Ok(Command::Watch { ip }) => {
-                lock(&self.muted).remove(&ip);
-                lock(&self.state).known.retain(|known| *known != ip);
-                println!("{ip} no longer ignored");
-                self.save();
-                self.publish_state();
-            }
-            Ok(Command::Forget) => {
-                lock(&self.state).known.clear();
-                lock(&self.muted).clear();
-                println!("no more ignored devices");
-                self.save();
-                self.publish_state();
-            }
-            Ok(Command::Received { id }) => {
+            Command::Received { id } => {
                 lock(&self.waiting).retain(|alert| alert.id != id);
                 let known = std::mem::replace(&mut lock(&self.state).linked, true);
                 if !known {
                     println!("the Home Assistant automation answers");
                     self.save();
                 }
+                return Ok(());
             }
-            Err(e) => eprintln!("invalid command: {e}"),
+            Command::Ignore { ip, minutes } => {
+                let always = lock(&self.state).known.contains(&ip);
+                let mut muted = lock(&self.muted);
+                if !always {
+                    if muted.len() >= MAX_MUTED && !muted.contains_key(&ip) {
+                        return Err("too many ignored devices".into());
+                    }
+                    let minutes = minutes.clamp(1, 7 * 24 * 60);
+                    muted.insert(ip, End::after(minutes));
+                    println!("{ip} ignored for {minutes} min");
+                }
+            }
+            Command::Known { ip } => {
+                if !lock(&self.state).add_known(ip) {
+                    return Err("too many ignored devices".into());
+                }
+                lock(&self.muted).remove(&ip);
+                println!("{ip} always ignored");
+            }
+            Command::Watch { ip } => {
+                lock(&self.muted).remove(&ip);
+                lock(&self.state).known.retain(|known| *known != ip);
+                println!("{ip} no longer ignored");
+            }
+            Command::Forget => {
+                lock(&self.state).known.clear();
+                lock(&self.muted).clear();
+                println!("no more ignored devices");
+            }
+            Command::Pause { minutes } => {
+                let minutes = minutes.clamp(1, MAX_PAUSE);
+                *lock(&self.paused) = Some(End::after(minutes));
+                println!("alerts paused for {minutes} min");
+                announce(
+                    format!("Alertes en pause pendant {minutes} min (commande MQTT)."),
+                    format!("Alerts paused for {minutes} min (MQTT command)."),
+                );
+            }
+            Command::Resume => {
+                *lock(&self.paused) = None;
+                println!("alerts resumed");
+            }
+            Command::Decoy { service, on } => {
+                let name = service.key().to_uppercase();
+                let was_on = self.decoy_on(service);
+                let mut state = lock(&self.state);
+                state.off.retain(|other| *other != service);
+                if !on {
+                    state.off.push(service);
+                }
+                drop(state);
+                println!("decoy {name} turned {}", if on { "on" } else { "off" });
+                if was_on && !on {
+                    announce(
+                        format!("Leurre {name} coupé (commande MQTT)."),
+                        format!("Decoy {name} turned off (MQTT command)."),
+                    );
+                }
+            }
+            Command::Language { language } => {
+                lock(&self.state).language = Some(language);
+                crate::mqtt::describe(self);
+            }
+            Command::Clear => {
+                lock(&self.state).reset();
+                println!("alerts and counters cleared");
+                announce(
+                    "Alertes et compteurs effacés (commande MQTT).".into(),
+                    "Alerts and counters cleared (MQTT command).".into(),
+                );
+            }
         }
+        self.save();
+        self.publish_state();
+        Ok(())
     }
 }
 

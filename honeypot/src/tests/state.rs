@@ -54,8 +54,9 @@ fn known_devices_are_unique_and_bounded() {
     let mut s = State::default();
     let ip = |n: u32| IpAddr::V4(n.into());
     assert!(s.add_known(ip(1)));
-    assert!(!s.add_known(ip(1)));
-    assert_eq!((0..1000).filter(|n| s.add_known(ip(*n))).count(), 255);
+    assert!(s.add_known(ip(1)));
+    assert_eq!((0..1000).filter(|n| s.add_known(ip(*n))).count(), 256);
+    assert_eq!(s.known.len(), 256);
 }
 
 #[test]
@@ -126,7 +127,7 @@ fn details_go_from_oldest_to_newest() {
 #[test]
 fn recent_alerts_are_bounded_and_newest_first() {
     let mut s = State::default();
-    for n in 0..30 {
+    for n in 0..230 {
         let mut e = event();
         e.message = n.to_string();
         s.record(1_800_000_000, &e);
@@ -134,7 +135,11 @@ fn recent_alerts_are_bounded_and_newest_first() {
     let details = s.details(1_800_000_000);
     let recent = details["recent"].as_array().unwrap();
     assert_eq!(recent.len(), 20);
-    assert_eq!(recent[0]["message"], "29");
+    assert_eq!(recent[0]["message"], "229");
+    assert_eq!(details["kept"], 200);
+    let all = s.alerts();
+    assert_eq!(all.as_array().unwrap().len(), 200);
+    assert_eq!(all[199]["message"], "30");
 }
 
 #[test]

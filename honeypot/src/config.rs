@@ -1,7 +1,8 @@
 //! Options written by the Home Assistant Supervisor.
 
 use crate::event::{Lang, text};
-use serde::Deserialize;
+use serde::de::Error;
+use serde::{Deserialize, Deserializer};
 use std::net::IpAddr;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -13,10 +14,20 @@ pub enum Profile {
     Printer,
 }
 
+fn chosen<'de, D: Deserializer<'de>>(options: D) -> Result<Option<Lang>, D::Error> {
+    let value = serde_json::Value::deserialize(options)?;
+    if value == "auto" {
+        return Ok(None);
+    }
+    Lang::deserialize(value).map(Some).map_err(D::Error::custom)
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default)]
 pub struct Options {
-    pub language: Lang,
+    /// None: the language of Home Assistant, told by the panel.
+    #[serde(deserialize_with = "chosen")]
+    pub language: Option<Lang>,
     pub profile: Profile,
     pub webhook_id: Option<String>,
     pub heartbeat_webhook_id: Option<String>,
@@ -30,7 +41,7 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Self {
         Options {
-            language: Lang::En,
+            language: None,
             profile: Profile::Nas,
             webhook_id: None,
             heartbeat_webhook_id: None,

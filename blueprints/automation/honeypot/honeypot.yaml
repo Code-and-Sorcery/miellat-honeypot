@@ -54,6 +54,20 @@ blueprint:
                   value: high
                 - label: Attaques seulement
                   value: critical
+        button_title:
+          name: Bouton à vous
+          description: >-
+            Texte d'un troisième bouton dans les notifications, par exemple « Bloquer ». Vide : pas
+            de bouton.
+          default: ""
+          selector:
+            text:
+        button_actions:
+          name: Actions de votre bouton
+          description: Les variables ip et device sont utilisables dans les modèles.
+          default: []
+          selector:
+            action:
         running:
           name: Capteur d'état du honeypot
           default: binary_sensor.honeypot_running
@@ -100,13 +114,19 @@ variables:
     {% endfor %}
     {{ found.actions }}
   minimum: !input minimum
+  running: !input running
   extra_minimum: !input extra_minimum
-  levels: {low: 1, high: 2, critical: 3, test: 4}
+  button_title: !input button_title
+  levels: {low: 1, high: 2, critical: 3, info: 4, test: 4}
   data: "{{ trigger.payload_json if trigger.id == 'alert' else {} }}"
-  # Bouton appuyé : HONEYPOT_IGNORE_<adresse> ou HONEYPOT_KNOWN_<adresse>.
+  # Langue de l'app : elle suit celle de Home Assistant.
+  french: >-
+    {{ (data.language if data.language is defined else state_attr(running, 'language'))
+       | default('fr', true) == 'fr' }}
+  # Bouton appuyé : HONEYPOT_IGNORE_, HONEYPOT_KNOWN_ ou HONEYPOT_CUSTOM_, puis l'adresse.
   pressed: "{{ trigger.event.data.action | default('') if trigger.id == 'button' else '' }}"
   severity: "{{ data.severity | default('') }}"
-  ip: "{{ data.ip or '' if data.ip is defined else '' }}"
+  ip: "{{ pressed.split('_')[2] | default('') if pressed else data.ip | default('', true) }}"
   # Nom connu de Home Assistant pour cette adresse, si une intégration le fournit.
   device: >-
     {{ states.device_tracker | selectattr('attributes.ip', 'defined')
@@ -118,7 +138,7 @@ variables:
 conditions:
   - condition: template
     value_template: >-
-      {{ trigger.id != 'button' or pressed is match('HONEYPOT_(IGNORE|KNOWN)_[0-9a-fA-F.:]+$') }}
+      {{ trigger.id != 'button' or pressed is match('HONEYPOT_(IGNORE|KNOWN|CUSTOM)_[0-9a-fA-F.:]+$') }}
 
 actions:
   - choose:
@@ -126,14 +146,18 @@ actions:
           - condition: trigger
             id: button
         sequence:
-          - action: mqtt.publish
-            data:
-              topic: honeypot/command
-              qos: 1
-              payload: >-
-                {% set target = pressed.split('_')[2] %}
-                {{ ({'action': 'known', 'ip': target} if pressed.startswith('HONEYPOT_KNOWN_')
-                    else {'action': 'ignore', 'ip': target, 'minutes': 60}) | to_json }}
+          - if:
+              - condition: template
+                value_template: "{{ pressed.startswith('HONEYPOT_CUSTOM_') }}"
+            then: !input button_actions
+            else:
+              - action: mqtt.publish
+                data:
+                  topic: honeypot/command
+                  qos: 1
+                  payload: >-
+                    {{ ({'action': 'known', 'ip': ip} if pressed.startswith('HONEYPOT_KNOWN_')
+                        else {'action': 'ignore', 'ip': ip, 'minutes': 60}) | to_json }}
       - conditions:
           - condition: trigger
             id: offline
@@ -144,8 +168,10 @@ actions:
                 - action: "{{ repeat.item }}"
                   continue_on_error: true
                   data:
-                    title: "Honeypot : arrêté"
-                    message: L'app Honeypot ne répond plus. Vérifiez qu'elle est démarrée.
+                    title: "{{ 'Honeypot : arrêté' if french else 'Honeypot: stopped' }}"
+                    message: >-
+                      {{ "L'app Honeypot ne répond plus. Vérifiez qu'elle est démarrée." if french
+                         else 'The Honeypot app no longer answers. Check that it is started.' }}
     default:
       # Accusé de réception : sans lui, l'app renvoie l'alerte (Home Assistant redémarrait).
       - action: mqtt.publish
@@ -174,11 +200,12 @@ actions:
                     interruption-level: "{{ 'time-sensitive' if severity == 'critical' else 'active' }}"
                   actions: >-
                     {{ [
-                      {'action': 'HONEYPOT_IGNORE_' ~ ip, 'title': 'Ignorer 1 h'},
-                      {'action': 'HONEYPOT_KNOWN_' ~ ip, 'title': 'Toujours ignorer'}
-                    ] if ip else [] }}
+                      {'action': 'HONEYPOT_IGNORE_' ~ ip, 'title': 'Ignorer 1 h' if french else 'Ignore for 1 h'},
+                      {'action': 'HONEYPOT_KNOWN_' ~ ip, 'title': 'Toujours ignorer' if french else 'Always ignore'}
+                    ] + ([{'action': 'HONEYPOT_CUSTOM_' ~ ip, 'title': button_title}]
+                      if button_title else []) if ip else [] }}
       - if:
           - condition: template
             value_template: >-
-              {{ severity != 'test' and levels.get(severity, 0) >= levels[extra_minimum] }}
+              {{ severity not in ['info', 'test'] and levels.get(severity, 0) >= levels[extra_minimum] }}
         then: !input extra_actions

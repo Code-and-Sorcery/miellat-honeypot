@@ -57,12 +57,13 @@ async fn answer(stream: TcpStream, hub: &Hub) -> Result<()> {
             include_str!("panel.html").to_string(),
         ),
         ("GET", "/data") => ("200 OK", "application/json", hub.panel().to_string()),
+        ("GET", "/alerts") => ("200 OK", "application/json", hub.alerts().to_string()),
         ("POST", "/command") if ours => {
-            hub.command(&body);
+            hub.command(&body, false);
             ("200 OK", "application/json", hub.panel().to_string())
         }
         ("POST", "/reset") if ours => {
-            hub.reset();
+            hub.command(br#"{"action":"clear"}"#, false);
             ("200 OK", "application/json", hub.panel().to_string())
         }
         ("POST", "/webhooks") if ours => {

@@ -1,111 +1,114 @@
+<p align="right"><b>English</b> · <a href="README.fr.md">Français</a></p>
+
 <h1 align="center">Home Assistant Honeypot</h1>
 
 <p align="center">
-  <b>Un piège à intrus pour votre réseau domestique, dans Home Assistant.</b><br>
-  De faux services que personne n'a de raison de toucher. Quelqu'un y touche ? Vous êtes prévenu.
+  <b>An intruder trap for your home network, inside Home Assistant.</b><br>
+  Fake services that nobody has a reason to touch. Someone does? You are told.
 </p>
 
 <p align="center">
   <a href="https://github.com/Code-and-Sorcery/home-assistant-honeypot/actions/workflows/ci.yaml"><img alt="CI" src="https://github.com/Code-and-Sorcery/home-assistant-honeypot/actions/workflows/ci.yaml/badge.svg"></a>
-  <a href="LICENSE"><img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-blue"></a>
-  <img alt="Architectures : aarch64 et amd64" src="https://img.shields.io/badge/arch-aarch64%20%7C%20amd64-blue">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
+  <img alt="Architectures: aarch64 and amd64" src="https://img.shields.io/badge/arch-aarch64%20%7C%20amd64-blue">
 </p>
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/panneau-sombre.webp">
-    <img alt="Le panneau : dernière alerte, compteurs, alertes par jour, actions et dernières alertes" src="docs/images/panneau-clair.webp" width="820">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.webp">
+    <img alt="The panel: last alert, counters, alerts per day, actions and latest alerts" src="docs/images/panel-light.webp" width="820">
   </picture>
-  <br><sub>Le panneau intégré, avec des données fictives.</sub>
+  <br><sub>The built-in panel, with made-up data.</sub>
 </p>
 
-*A lightweight LAN honeypot app for Home Assistant, written in Rust. The panel, alerts and settings
-are available in English; the documentation is in French.*
+## How it works
 
-## Comment ça marche
+1. The app opens **fake services** on your network: NAS, FTP, Telnet, and nine more to choose from.
+2. An infected device or an intruder explores the network and **comes across them**.
+3. You get **a notification** with the address of the device and what it tried.
 
-1. L'app ouvre de **faux services** sur votre réseau : NAS, FTP, Telnet, et neuf autres au choix.
-2. Un appareil infecté ou un intrus explore le réseau et **tombe dessus**.
-3. Vous recevez **une notification** avec l'adresse de l'appareil et ce qu'il a tenté.
-
-| Ce que voit l'intrus | Ce que vous voyez |
+| What the intruder sees | What you see |
 |:---:|:---:|
-| <img alt="Fausse page de connexion d'un NAS" src="docs/images/leurre.webp" width="400"> | <img alt="Le panneau sur un téléphone" src="docs/images/telephone.webp" width="240"> |
+| <img alt="Fake login page of a NAS" src="docs/images/leurre.webp" width="400"> | <img alt="The panel on a phone" src="docs/images/phone.webp" width="240"> |
 
-## Points forts
+## Highlights
 
-- **Panneau intégré** : un interrupteur pour l'afficher dans le menu, aucun tableau de bord à créer.
-- **Simple à régler** : un guide en trois étapes, aucun ID à inventer ni fichier à modifier.
-- **Alertes utiles** : trois niveaux de gravité, événements similaires regroupés, détection des
-  balayages et des attaques répétées.
-- **Minuscule** : image d'environ 0,5 Mo, environ 1 Mo de mémoire. Un Home Assistant Green suffit largement.
-- **Peu de droits** : pas d'accès à l'API de Home Assistant, pas de root, pas de shell, profil AppArmor.
-- **Discrète avec vos données** : les mots de passe tapés ne sont jamais enregistrés ni envoyés.
-- **Rien ne sort de chez vous** : aucun service externe, aucune télémétrie. Seules les notifications
-  passent par l'app mobile de Home Assistant.
+- **Built-in panel**: one switch shows it in the menu, no dashboard to create.
+- **Easy to set up**: a guide in three steps, no ID to make up and no file to edit.
+- **In English and French**: the app follows the language of Home Assistant.
+- **Useful alerts**: three severity levels, similar events grouped, detection of scans and repeated
+  attacks.
+- **Tiny**: an image of about 0.5 MB, about 1 MB of memory. A Home Assistant Green is more than enough.
+- **Few permissions**: no access to the Home Assistant API, no root, no shell, an AppArmor profile.
+- **Discreet with your data**: typed passwords are never stored nor sent.
+- **Nothing leaves your home**: no external service, no telemetry. Only notifications go through the
+  Home Assistant mobile app.
 
 > [!WARNING]
-> **N'exposez jamais ce honeypot sur Internet.** Aucune redirection de port sur votre box ou votre
-> routeur : il est fait pour surveiller l'intérieur de votre réseau.
+> **Never expose this honeypot to the Internet.** No port forwarding on your router: it is made to
+> watch the inside of your network.
 
 ## Installation
 
-Il faut une installation de Home Assistant avec des apps (Home Assistant OS), en version 2025.10 ou plus.
+You need a Home Assistant installation with apps (Home Assistant OS), version 2025.10 or later.
 
-**1. Ajoutez le dépôt**, puis installez **Honeypot** depuis la boutique d'apps.
+**1. Add the repository**, then install **Honeypot** from the app store.
 
-[![Ajouter le dépôt](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FCode-and-Sorcery%2Fhome-assistant-honeypot)
+[![Add the repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FCode-and-Sorcery%2Fhome-assistant-honeypot)
 
-**2. Démarrez l'app** et activez **Afficher dans la barre latérale**. Le panneau est prêt.
+**2. Start the app** and turn on **Show in sidebar**. The panel is ready.
 
-**3. Suivez le guide du panneau** pour recevoir les alertes : importez l'automatisation, choisissez
-votre téléphone, envoyez un test. Il utilise MQTT ; sans MQTT, il propose une autre voie.
+**3. Follow the guide of the panel** to get alerts: import the automation, choose your phone, send a
+test. It uses MQTT; without MQTT, it offers another way.
 
-<img alt="Le guide du panneau, en trois étapes" src="docs/images/guide.webp" width="620">
+<img alt="The guide of the panel, in three steps" src="docs/images/guide-en.webp" width="620">
 
 <details>
-<summary>Le bouton ne fonctionne pas ?</summary>
+<summary>The button does not work?</summary>
 
-Dans la boutique d'apps de Home Assistant, menu **Dépôts**, ajoutez
+In the app store of Home Assistant, menu **Repositories**, add
 `https://github.com/Code-and-Sorcery/home-assistant-honeypot`.
 </details>
 
-## Les leurres
+## Decoys
 
-| Actifs dès l'installation | Au choix |
+| On from the start | Your choice |
 |---|---|
-| Page web de NAS, FTP, Telnet | SSH, SMB, RDP, VNC, MySQL, Redis, MQTT, imprimante, caméra RTSP |
+| Web page of a NAS, FTP, Telnet | SSH, SMB, RDP, VNC, MySQL, Redis, MQTT, printer, RTSP camera |
 
-La page web peut aussi imiter une caméra ou une imprimante, ou être remplacée par la vôtre.
+The web page can also imitate a camera or a printer, or be replaced with your own.
 
-## Ce qu'il ne fait pas
+## What it does not do
 
-- Il **détecte**, il ne bloque rien.
-- Il ne voit que ce qui touche ses leurres, pas le reste du réseau.
+- It **detects**, it does not block anything.
+- It only sees what touches its decoys, not the rest of the network.
 
-Détails, réglages et limites : [documentation](honeypot/DOCS.md).
+Details, settings and limits: [documentation](honeypot/DOCS.md). For your automations: [API](docs/api.md).
 
-## Développement
+## Development
 
-| Commande | Vérifie |
+| Command | Checks |
 |---|---|
-| `honeypot/coverage.sh` | Format, lint, tests et couverture de 100 % des lignes et fonctions |
-| `scripts/check-image.sh honeypot:test` | Taille, mémoire sous charge, abandon de root, AppArmor sous Linux |
-| `scripts/check-homeassistant.sh honeypot:test` | Alertes, entités et blueprints dans un vrai Home Assistant |
+| `honeypot/coverage.sh` | Format, lint, tests and 100 % coverage of lines and functions |
+| `scripts/check-image.sh honeypot:test` | Size, memory under load, root given up, AppArmor on Linux |
+| `scripts/check-homeassistant.sh honeypot:test` | Alerts, entities and blueprints in a real Home Assistant |
 
-Seul Docker est nécessaire. Image de test : `docker build -t honeypot:test honeypot`.
+The English blueprints and dashboard come from `python3 scripts/translate.py`: edit the French files,
+then run it again. The documentation is translated by hand (`.fr.md` for French).
 
-Pour publier : même version dans `honeypot/config.yaml`, `honeypot/Cargo.toml` et
-`honeypot/CHANGELOG.md`, puis un tag `vX.Y.Z`.
+Only Docker is needed. Test image: `docker build -t honeypot:test honeypot`.
 
-## Plus tard, peut-être
+To release: the same version in `honeypot/config.yaml`, `honeypot/Cargo.toml` and
+`honeypot/CHANGELOG.md` (and its French version), then a `vX.Y.Z` tag.
 
-Plusieurs capteurs et corrélation, faux login SSH complet, leurres SMB et RDP plus réalistes,
-faux shell, intégration Home Assistant dédiée, blocage d'un appareil après validation, détection
-réseau (ARP, DHCP, nouvel appareil) dans une app séparée.
+## Later, maybe
 
-Exclus par principe : contre-attaque, exposition sur Internet, enregistrement des mots de passe.
+Several sensors and correlation, full fake SSH login, more realistic SMB and RDP decoys, fake shell,
+dedicated Home Assistant integration, blocking a device after approval, network detection (ARP, DHCP,
+new device) in a separate app.
 
-## Licence
+Excluded on principle: striking back, exposure to the Internet, storing passwords.
+
+## License
 
 [MIT](LICENSE)

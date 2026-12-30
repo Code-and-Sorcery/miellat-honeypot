@@ -1,5 +1,5 @@
 name: Honeypot
-version: "0.5.0"
+version: "0.6.0"
 slug: honeypot
 description: Lightweight decoys that alert you when something explores your home network
 url: https://github.com/Code-and-Sorcery/home-assistant-honeypot
@@ -36,11 +36,11 @@ ports:
   9101/tcp: null
   8554/tcp: null
 options:
-  language: fr
+  language: auto
   profile: nas
   ignored_ips: []
 schema:
-  language: list(fr|en)
+  language: list(auto|fr|en)
   profile: list(nas|camera|printer)
   webhook_id: "match(^[A-Za-z0-9_-]*$)?"
   heartbeat_webhook_id: "match(^[A-Za-z0-9_-]*$)?"

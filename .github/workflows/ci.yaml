@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: English blueprints match the French ones
+        run: python3 scripts/translate.py --check
       - name: Format, lint, tests and 100 % coverage (as root, like in Home Assistant)
         run: honeypot/coverage.sh
 

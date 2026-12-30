@@ -26,6 +26,7 @@ fn kind_names_match_serde() {
         Kind::TrapPath,
         Kind::BruteForce,
         Kind::PortScan,
+        Kind::Setting,
         Kind::Test,
     ]
     .iter()

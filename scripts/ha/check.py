@@ -85,14 +85,11 @@ assert flow["type"] == "create_entry", flow
 wait("entities appear", lambda: state("binary_sensor.honeypot_running")["state"] == "on")
 known = {s["entity_id"] for s in call("GET", "/api/states") if "honeypot" in s["entity_id"]}
 print("entities:", *sorted(known))
-expected = {"event.honeypot_alert", "button.honeypot_test", "button.honeypot_forget"} | {
+expected = {"event.honeypot_alert", "button.honeypot_test", "button.honeypot_forget", "switch.honeypot_pause",
+            "switch.honeypot_decoy_http", "switch.honeypot_decoy_ftp", "switch.honeypot_decoy_telnet"} | {
     "sensor.honeypot_" + n for n in ("last_alert", "last_ip", "last_severity", "alerts_24h", "alerts_7d",
                                      "known_devices", "alerts_http", "alerts_ftp", "alerts_telnet")}
 assert expected <= known, expected - known
-
-call("POST", "/api/services/button/press", {"entity_id": "button.honeypot_test"})
-wait("the test button reaches the phone", sent("Alerte de test"))
-
 
 def panel(path, body=None, headers={}):
     request = urllib.request.Request("http://honeypot:8099" + path, body, headers)
@@ -100,12 +97,28 @@ def panel(path, body=None, headers={}):
         return answer.read().decode()
 
 
+def language(code):
+    """What the panel does when it is opened in Home Assistant."""
+    panel("/command", json.dumps({"action": "language", "language": code}).encode(), {"X-Honeypot": "1"})
+
+
+def name(entity):
+    return state(entity)["attributes"]["friendly_name"]
+
+
+assert name("button.honeypot_test") == "Honeypot Send test alert", "English comes first"
+language("fr")
+wait("entities follow the language", lambda: name("button.honeypot_test") == "Honeypot Envoyer une alerte de test")
+call("POST", "/api/services/button/press", {"entity_id": "button.honeypot_test"})
+wait("the test button reaches the phone", sent("Alerte de test"))
+
+
 def login(user):
     ftp = ftplib.FTP()
-    ftp.connect("honeypot", 2121, timeout=10)
     try:
+        ftp.connect("honeypot", 2121, timeout=10)
         ftp.login(user, "secret-word")
-    except ftplib.error_perm:
+    except (ftplib.error_perm, EOFError, ConnectionResetError):  # Refused, or decoy turned off.
         pass
 
 
@@ -180,9 +193,9 @@ def register(name, token):
         "POST", "/api/template", {"template": "{{ device_id('" + name + "') or '' }}"}))
 
 
-def single(phone):
+def single(phone, **more):
     call("POST", "/api/config/automation/config/single", {"alias": "single", "use_blueprint": {
-        "path": "honeypot/honeypot.yaml", "input": {"phone": phone, "offline_minutes": 0.1, "extra_actions": [
+        "path": "honeypot/honeypot.yaml", "input": {"phone": phone, "offline_minutes": 0.1, **more, "extra_actions": [
             {"action": "rest_command.sink", "data": {"payload": {"single": "{{ severity }} {{ ip }}"}}}]}}})
 
 
@@ -201,7 +214,8 @@ panel("/command", b'{"action":"test"}', {"X-Honeypot": "1"})
 wait("the test reaches the chosen phone", pushed("Alerte de test"))
 wait("the panel knows that the automation works", lambda: json.loads(panel("/data"))["linked"])
 assert not pushed("Alerte de test", "push-second")(), "a phone that was not chosen"
-single(phones)
+single(phones, button_title="Bloquer", button_actions=[
+    {"action": "rest_command.sink", "data": {"payload": {"custom": "{{ ip }}"}}}])
 time.sleep(2)
 panel("/command", b'{"action":"forget"}', {"X-Honeypot": "1"})
 login("single")
@@ -209,8 +223,11 @@ alert = wait("a login attempt reaches the chosen phone", pushed("« single »"))
 second = wait("and the second one", pushed("« single »", "push-second"))
 assert second["data"] == alert["data"], second
 buttons = alert["data"]["actions"]
-assert len(buttons) == 2 and alert["data"]["push"]["interruption-level"] == "active", alert
+assert len(buttons) == 3 and alert["data"]["push"]["interruption-level"] == "active", alert
 wait("extra actions of the single automation run", sent('"single": "high'))
+call("POST", "/api/events/mobile_app_notification_action", {"action": buttons[2]["action"]})
+address = buttons[2]["action"].split("_")[2]
+wait("the user's own button runs their actions", sent('"custom": "' + address))
 call("POST", "/api/events/mobile_app_notification_action", {"action": buttons[1]["action"]})
 ignored = wait("'always ignore' button works there too", lambda: json.loads(panel("/data"))["ignored"])
 assert ignored[0]["minutes"] is None, ignored
@@ -229,8 +246,46 @@ assert sum("« while-down »" in json.dumps(m, ensure_ascii=False) and m.get("pu
 assert not json.loads(panel("/data"))["late"]
 wait("sensors are back", lambda: int(state("sensor.honeypot_alerts_7d")["state"]) > 0, 60)
 
+# Everything can be driven from Home Assistant, and whatever lowers the protection is told.
+call("POST", "/api/services/button/press", {"entity_id": "button.honeypot_forget"})
+for entity, off, message in (("switch.honeypot_pause", "turn_on", "en pause pendant 60 min"),
+                             ("switch.honeypot_decoy_ftp", "turn_off", "Leurre FTP coupé")):
+    before = state(entity)["state"]
+    call("POST", "/api/services/switch/" + off, {"entity_id": entity})
+    wait(f"{entity} answers", lambda: state(entity)["state"] != before)
+    wait("the phone is told", sent(message))
+    assert silent("off"), entity
+    call("POST", "/api/services/switch/toggle", {"entity_id": entity})
+    wait(f"{entity} goes back", lambda: state(entity)["state"] == before)
+    assert not silent("back"), entity
+call("POST", "/api/services/mqtt/publish", {"topic": "honeypot/command", "payload": json.dumps(
+    {"action": "ignore", "ip": buttons[0]["action"].split("_")[2], "minutes": 60})})
+wait("the ignored list has its end", lambda: state(
+    "sensor.honeypot_known_devices")["attributes"]["ignored"][0]["until"])
+
 call("POST", "/api/services/automation/trigger", {"entity_id": "automation.weekly"})
 wait("weekly summary is sent", sent("alerte(s) en 7 jours"))
+# The same automation speaks the other language, and the English blueprints are valid.
+time.sleep(1.5)
+language("en")
+wait("the language reaches Home Assistant",
+     lambda: state("binary_sensor.honeypot_running")["attributes"]["language"] == "en")
+panel("/command", b'{"action":"forget"}', {"X-Honeypot": "1"})
+login("english")
+alert = wait("alerts are in English", pushed('username \\"english\\"'))
+assert [b["title"] for b in alert["data"]["actions"]][:2] == ["Ignore for 1 h", "Always ignore"], alert
+for file, inputs in {"honeypot_en": {"phone": phones}, "alert_en": {"webhook_id": "en-alert"},
+                     "silence_en": {"webhook_id": "en-beat"}, "summary_en": {"notify_action": "script.sink"}}.items():
+    call("POST", "/api/config/automation/config/" + file, {"alias": file, "use_blueprint": {
+        "path": f"honeypot/{file}.yaml", "input": inputs}})
+    wait(f"{file} is valid", lambda: state("automation." + file)["state"] == "on")
+call("POST", "/api/services/automation/trigger", {"entity_id": "automation.summary_en"})
+wait("the English summary is sent", sent("alert(s) in 7 days"))
+for file in ("honeypot_en", "alert_en", "silence_en", "summary_en"):
+    call("DELETE", "/api/config/automation/config/" + file)
+language("fr")
+wait("back to French", lambda: state("binary_sensor.honeypot_running")["attributes"]["language"] == "fr")
+
 panel("/reset", b"", {"X-Honeypot": "1"})
 wait("the panel clears the counters", lambda: total() == 0)
 assert not sent("secret-word")(), "password leaked"

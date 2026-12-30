@@ -438,3 +438,14 @@ async fn silent_visitors_get_no_answer() {
     client.read_to_end(&mut answer).await.unwrap();
     assert!(answer.is_empty());
 }
+
+#[tokio::test]
+async fn a_decoy_turned_off_hangs_up_in_silence() {
+    let lab = lab(Service::Ftp, Profile::Nas).await;
+    let order = |on| format!(r#"{{"action":"decoy","service":"ftp","on":{on}}}"#);
+    lab.hub.command(order(false).as_bytes(), false);
+    assert_eq!(lab.talk(b"").await, "");
+    assert_eq!(lab.hub.panel()["summary"]["total"], 0);
+    lab.hub.command(order(true).as_bytes(), false);
+    assert!(lab.talk(b"QUIT\r\n").await.starts_with("220"));
+}

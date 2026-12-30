@@ -26,18 +26,21 @@ fn ignored_known_and_muted() {
     let hub = hub(&["10.0.0.0/8"]);
     assert_eq!(see(&hub, "10.1.2.3"), 0);
     assert_eq!(see(&hub, "192.168.1.1"), 1);
-    hub.command(br#"{"action":"ignore","ip":"192.168.1.2","minutes":60}"#);
+    hub.command(
+        br#"{"action":"ignore","ip":"192.168.1.2","minutes":60}"#,
+        false,
+    );
     assert_eq!(see(&hub, "192.168.1.2"), 0);
-    hub.command(br#"{"action":"known","ip":"192.168.1.3"}"#);
+    hub.command(br#"{"action":"known","ip":"192.168.1.3"}"#, false);
     assert_eq!(see(&hub, "192.168.1.3"), 0);
-    hub.command(br#"{"action":"forget"}"#);
+    hub.command(br#"{"action":"forget"}"#, false);
     assert_eq!(see(&hub, "192.168.1.2"), 1);
     assert_eq!(see(&hub, "192.168.1.3"), 1);
-    hub.command(b"garbage");
-    hub.command(br#"{"action":"known","ip":"192.168.1.3"}"#);
-    hub.command(br#"{"action":"known","ip":"192.168.1.3"}"#);
+    hub.command(b"garbage", false);
+    hub.command(br#"{"action":"known","ip":"192.168.1.3"}"#, false);
+    hub.command(br#"{"action":"known","ip":"192.168.1.3"}"#, false);
     assert_eq!(lock(&hub.state).known.len(), 1);
-    hub.command(br#"{"action":"test"}"#);
+    hub.command(br#"{"action":"test"}"#, false);
     assert_eq!(hub.next_queued().unwrap().kind, Kind::Test);
 }
 
@@ -105,7 +108,7 @@ fn scan_alert_has_no_username() {
 fn muting_expires_and_is_bounded() {
     let hub = hub(&[]);
     let ip: IpAddr = "192.168.1.1".parse().unwrap();
-    lock(&hub.muted).insert(ip, Instant::now());
+    lock(&hub.muted).insert(ip, End::after(0));
     assert!(!hub.is_ignored(ip));
     assert!(lock(&hub.muted).is_empty());
     for i in 0..300 {
@@ -114,7 +117,7 @@ fn muting_expires_and_is_bounded() {
             i / 200,
             i % 200
         );
-        hub.command(json.as_bytes());
+        hub.command(json.as_bytes(), false);
     }
     assert_eq!(lock(&hub.muted).len(), MAX_MUTED);
     // Zero is rounded up to one minute.
@@ -124,9 +127,15 @@ fn muting_expires_and_is_bounded() {
 #[test]
 fn ignore_lasts_at_most_a_week() {
     let hub = hub(&[]);
-    hub.command(br#"{"action":"ignore","ip":"10.0.0.1","minutes":99999999}"#);
-    hub.command(br#"{"action":"ignore","ip":"10.0.0.2","minutes":60}"#);
-    let left = |ip: &str| lock(&hub.muted)[&ip.parse::<IpAddr>().unwrap()] - Instant::now();
+    hub.command(
+        br#"{"action":"ignore","ip":"10.0.0.1","minutes":99999999}"#,
+        false,
+    );
+    hub.command(
+        br#"{"action":"ignore","ip":"10.0.0.2","minutes":60}"#,
+        false,
+    );
+    let left = |ip: &str| lock(&hub.muted)[&ip.parse::<IpAddr>().unwrap()].at - Instant::now();
     let week = Duration::from_secs(7 * 24 * 3600);
     assert!(left("10.0.0.1") <= week && left("10.0.0.1") > week - Duration::from_secs(9));
     let hour = Duration::from_secs(3600);
@@ -184,13 +193,13 @@ fn closing_one_connection_keeps_the_others_counted() {
 #[test]
 fn panel_data() {
     let options = Options {
-        language: Lang::Fr,
+        language: Some(Lang::Fr),
         heartbeat_webhook_id: Some("b".into()),
         ..Options::default()
     };
     let hub = Hub::new(&options, "/nonexistent/s.json".into()).unwrap();
-    hub.command(br#"{"action":"ignore","ip":"10.0.0.1","minutes":5}"#);
-    lock(&hub.muted).insert("10.0.0.2".parse().unwrap(), Instant::now());
+    hub.command(br#"{"action":"ignore","ip":"10.0.0.1","minutes":5}"#, false);
+    lock(&hub.muted).insert("10.0.0.2".parse().unwrap(), End::after(0));
     let data = hub.panel();
     assert_eq!(data["language"], "fr");
     let left = serde_json::json!([{"ip": "10.0.0.1", "minutes": 5}]);
@@ -204,7 +213,7 @@ fn panel_data() {
 
 fn hub_language(language: Lang) -> String {
     let options = Options {
-        language,
+        language: Some(language),
         ..Options::default()
     };
     let hub = Hub::new(&options, "/nonexistent/s.json".into()).unwrap();
@@ -215,9 +224,9 @@ fn hub_language(language: Lang) -> String {
 fn reset_is_not_available_over_mqtt() {
     let hub = hub(&[]);
     see(&hub, "192.168.1.1");
-    hub.command(br#"{"action":"reset"}"#);
+    hub.command(br#"{"action":"reset"}"#, false);
     assert_eq!(lock(&hub.state).total, 1);
-    hub.reset();
+    hub.command(br#"{"action":"clear"}"#, false);
     assert_eq!(lock(&hub.state).total, 0);
 }
 
@@ -244,17 +253,17 @@ fn alerts_wait_for_the_automation() {
         "no automation yet: nothing to wait for"
     );
     assert_eq!(hub.panel()["linked"], false);
-    hub.command(br#"{"action":"received","id":1}"#);
+    hub.command(br#"{"action":"received","id":1}"#, false);
     assert_eq!(hub.panel()["linked"], true);
     hub.test();
     hub.test();
     assert_eq!(waiting(&hub), [2, 3]);
-    hub.command(br#"{"action":"received","id":2}"#);
+    hub.command(br#"{"action":"received","id":2}"#, false);
     assert_eq!(waiting(&hub), [3]);
     assert_eq!(hub.panel()["late"], false);
     lock(&hub.waiting)[0].since -= LATE;
     assert_eq!(hub.panel()["late"], true);
-    hub.reset();
+    hub.command(br#"{"action":"clear"}"#, false);
     assert_eq!(hub.panel()["linked"], true, "the setup survives a reset");
     (0..500).for_each(|_| hub.test());
     assert_eq!(waiting(&hub).len(), MAX_QUEUE);
@@ -285,19 +294,130 @@ fn ignored_devices() {
     let hub = hub(&["10.9.0.0/16"]);
     let ignored = || hub.panel()["ignored"].to_string();
     assert_eq!(hub.panel()["configured"][0], "10.9.0.0/16");
-    hub.command(br#"{"action":"ignore","ip":"10.0.0.1","minutes":60}"#);
-    hub.command(br#"{"action":"ignore","ip":"10.0.0.2","minutes":5}"#);
-    hub.command(br#"{"action":"known","ip":"10.0.0.3"}"#);
+    hub.command(
+        br#"{"action":"ignore","ip":"10.0.0.1","minutes":60}"#,
+        false,
+    );
+    hub.command(br#"{"action":"ignore","ip":"10.0.0.2","minutes":5}"#, false);
+    hub.command(br#"{"action":"known","ip":"10.0.0.3"}"#, false);
     let list = r#"[{"ip":"10.0.0.3","minutes":null},{"ip":"10.0.0.2","minutes":5},{"ip":"10.0.0.1","minutes":60}]"#;
     assert_eq!(ignored(), list, "always first, then the soonest to end");
     // One device is listed once: "always" wins.
-    hub.command(br#"{"action":"known","ip":"10.0.0.2"}"#);
-    hub.command(br#"{"action":"ignore","ip":"10.0.0.3","minutes":5}"#);
+    hub.command(br#"{"action":"known","ip":"10.0.0.2"}"#, false);
+    hub.command(br#"{"action":"ignore","ip":"10.0.0.3","minutes":5}"#, false);
     assert_eq!(ignored().matches("ip").count(), 3);
     for (n, left) in [(1, 2), (2, 1), (3, 0)] {
         let command = format!(r#"{{"action":"watch","ip":"10.0.0.{n}"}}"#);
-        hub.command(command.as_bytes());
+        hub.command(command.as_bytes(), false);
         assert_eq!(ignored().matches("ip").count(), left);
         assert_eq!(see(&hub, &format!("10.0.0.{n}")), 1, "alerts are back");
     }
+}
+
+#[test]
+fn pause_ends_by_itself() {
+    let hub = hub(&[]);
+    hub.command(br#"{"action":"pause","minutes":99999}"#, false);
+    assert_eq!(hub.panel()["paused"], MAX_PAUSE);
+    assert!(hub.summary()["paused_until"].is_string());
+    assert_eq!(see(&hub, "10.0.0.1"), 0);
+    assert_eq!(lock(&hub.state).total, 0);
+    hub.command(br#"{"action":"resume"}"#, false);
+    assert_eq!(see(&hub, "10.0.0.1"), 1);
+    *lock(&hub.paused) = Some(End::after(0));
+    assert_eq!(see(&hub, "10.0.0.2"), 1);
+    assert!(hub.summary()["paused_until"].is_null());
+}
+
+#[test]
+fn decoys_can_be_turned_off() {
+    let hub = hub(&[]);
+    hub.command(br#"{"action":"decoy","service":"ftp","on":false}"#, false);
+    hub.command(br#"{"action":"decoy","service":"ftp","on":false}"#, false);
+    assert!(!hub.decoy_on(Service::Ftp) && hub.decoy_on(Service::Http));
+    assert_eq!(hub.summary()["decoys"]["ftp"], false);
+    hub.command(br#"{"action":"clear"}"#, false);
+    assert!(!hub.decoy_on(Service::Ftp), "clearing keeps the setup");
+    hub.command(br#"{"action":"decoy","service":"ftp","on":true}"#, false);
+    assert!(hub.decoy_on(Service::Ftp));
+}
+
+#[test]
+fn less_protection_is_announced_when_asked_over_mqtt() {
+    for lang in [Lang::Fr, Lang::En] {
+        let options = Options {
+            language: Some(lang),
+            webhook_id: Some("x".into()),
+            ..Options::default()
+        };
+        let hub = Hub::new(&options, "/nonexistent/s.json".into()).unwrap();
+        let told = |command: &str, remote| {
+            hub.command(command.as_bytes(), remote);
+            let events = std::iter::from_fn(|| hub.next_queued());
+            events.map(|e| e.message).collect::<Vec<_>>()
+        };
+        let off = r#"{"action":"decoy","service":"ftp","on":false}"#;
+        for command in [
+            r#"{"action":"pause","minutes":5}"#,
+            off,
+            r#"{"action":"clear"}"#,
+        ] {
+            let messages = told(command, true);
+            assert!(messages.len() == 1 && messages[0].contains("MQTT"));
+            assert!(told(command, false).is_empty(), "the panel needs no alert");
+        }
+        assert!(told(off, true).is_empty(), "already off");
+        assert_eq!(hub.panel()["summary"]["total"], 0);
+    }
+}
+
+#[test]
+fn full_lists_are_reported() {
+    let hub = hub(&[]);
+    let run = |json: String| {
+        let value: Value = serde_json::from_str(&json).unwrap();
+        hub.run(Command::deserialize(&value).unwrap(), true)
+    };
+    let command = |action: &str, n: usize| {
+        let ip = IpAddr::V4((n as u32).into());
+        format!(r#"{{"action":"{action}","ip":"{ip}","minutes":5}}"#)
+    };
+    for action in ["ignore", "ignore_always"] {
+        for n in 0..256 {
+            run(command(action, n)).unwrap();
+        }
+        assert!(run(command(action, 256)).is_err());
+        run(command(action, 1)).unwrap();
+        run(r#"{"action":"forget"}"#.into()).unwrap();
+    }
+}
+
+#[test]
+fn language_of_home_assistant() {
+    let hub = hub(&[]);
+    let title = || {
+        hub.test();
+        hub.next_queued().unwrap().title
+    };
+    assert_eq!(
+        title(),
+        "Honeypot: test",
+        "English until Home Assistant is known"
+    );
+    hub.command(br#"{"action":"language","language":"fr"}"#, false);
+    assert_eq!(title(), "Honeypot : test");
+    hub.command(br#"{"action":"clear"}"#, false);
+    assert_eq!(
+        hub.panel()["language"],
+        "fr",
+        "kept when alerts are cleared"
+    );
+    assert_eq!(hub.panel()["forced"], false);
+    let options = Options {
+        language: Some(Lang::En),
+        ..Options::default()
+    };
+    let hub = Hub::new(&options, "/nonexistent/s.json".into()).unwrap();
+    hub.command(br#"{"action":"language","language":"fr"}"#, false);
+    assert_eq!(hub.panel()["language"], "en", "the option wins");
 }

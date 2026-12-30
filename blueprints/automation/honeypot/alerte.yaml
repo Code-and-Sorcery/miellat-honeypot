@@ -80,7 +80,7 @@ variables:
   minimum: !input minimum
   extra_minimum: !input extra_minimum
   buttons: !input buttons
-  levels: {low: 1, high: 2, critical: 3, test: 4}
+  levels: {low: 1, high: 2, critical: 3, info: 4, test: 4}
   data: "{{ trigger.json if trigger.id == 'alert' else {} }}"
   # Bouton appuyé : HONEYPOT_IGNORE_<adresse> ou HONEYPOT_KNOWN_<adresse>.
   pressed: "{{ trigger.event.data.action | default('') if trigger.id == 'button' else '' }}"
@@ -137,5 +137,5 @@ actions:
   - if:
       - condition: template
         value_template: >-
-          {{ severity != 'test' and levels.get(severity, 0) >= levels[extra_minimum] }}
+          {{ severity not in ['info', 'test'] and levels.get(severity, 0) >= levels[extra_minimum] }}
     then: !input extra_actions

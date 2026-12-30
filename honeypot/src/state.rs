@@ -1,6 +1,6 @@
 //! Counters and ignored devices, kept across restarts.
 
-use crate::event::{Event, Service};
+use crate::event::{Event, Lang, Service};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 use std::net::IpAddr;
@@ -8,16 +8,22 @@ use std::path::Path;
 
 const HOURS: usize = 24 * 7;
 const MAX_KNOWN: usize = 256;
-const MAX_RECENT: usize = 20;
+const MAX_RECENT: usize = 200;
+/// Sent at each refresh of the panel; the others only when asked for.
+const FIRST: usize = 20;
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct State {
     /// Devices ignored for good. The name is kept from the first version.
     pub known: Vec<IpAddr>,
+    /// Decoys turned off.
+    pub off: Vec<Service>,
     pub total: u64,
     pub services: BTreeMap<String, u64>,
     pub last: Option<Event>,
+    /// Language of Home Assistant, once the panel has told it.
+    pub language: Option<Lang>,
     /// The Home Assistant automation has already answered.
     pub linked: bool,
     /// Alert and heartbeat webhook IDs created by the app, for homes without MQTT.
@@ -72,11 +78,14 @@ impl State {
             .sum()
     }
 
+    /// False when the list is full.
     pub fn add_known(&mut self, ip: IpAddr) -> bool {
-        if self.known.contains(&ip) || self.known.len() >= MAX_KNOWN {
-            return false;
+        if !self.known.contains(&ip) {
+            if self.known.len() >= MAX_KNOWN {
+                return false;
+            }
+            self.known.push(ip);
         }
-        self.known.push(ip);
         true
     }
 
@@ -84,6 +93,8 @@ impl State {
     pub fn reset(&mut self) {
         *self = State {
             known: std::mem::take(&mut self.known),
+            off: std::mem::take(&mut self.off),
+            language: self.language,
             linked: self.linked,
             webhooks: self.webhooks.take(),
             ..State::default()
@@ -95,7 +106,14 @@ impl State {
         self.advance(unix);
         let next = (self.hour + 1) as usize % HOURS;
         let hourly = [&self.hourly[next..], &self.hourly[..next]].concat();
-        serde_json::json!({"hourly": hourly, "hour": self.hour, "recent": self.recent})
+        let first: Vec<_> = self.recent.iter().take(FIRST).collect();
+        let kept = self.recent.len();
+        serde_json::json!({"hourly": hourly, "hour": self.hour, "recent": first, "kept": kept})
+    }
+
+    /// Every alert still kept, newest first.
+    pub fn alerts(&self) -> serde_json::Value {
+        serde_json::json!(self.recent)
     }
 
     /// What Home Assistant entities read.
@@ -104,11 +122,16 @@ impl State {
             .iter()
             .map(|s| (s.key(), self.services.get(s.key()).copied().unwrap_or(0)))
             .collect();
+        let decoys: BTreeMap<&str, bool> = Service::ALL
+            .iter()
+            .map(|s| (s.key(), !self.off.contains(s)))
+            .collect();
         serde_json::json!({
             "alerts_24h": self.last_hours(unix, 24),
             "alerts_7d": self.last_hours(unix, 168),
             "total": self.total,
             "services": services,
+            "decoys": decoys,
             "known": self.known,
             "last": self.last,
         })

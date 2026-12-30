@@ -81,22 +81,26 @@ pub enum Kind {
     TrapPath,
     BruteForce,
     PortScan,
+    /// Protection was reduced by a command: pause, decoy turned off, alerts cleared.
+    Setting,
     Test,
 }
 
 impl Kind {
-    pub const NAMES: [&'static str; 6] = [
+    pub const NAMES: [&'static str; 7] = [
         "connection",
         "login_attempt",
         "trap_path",
         "brute_force",
         "port_scan",
+        "setting",
         "test",
     ];
 
     pub fn severity(self) -> Severity {
         match self {
             Kind::Test => Severity::Test,
+            Kind::Setting => Severity::Info,
             Kind::Connection => Severity::Low,
             Kind::LoginAttempt | Kind::TrapPath => Severity::High,
             Kind::BruteForce | Kind::PortScan => Severity::Critical,
@@ -108,12 +112,13 @@ impl Kind {
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
     Test,
+    Info,
     Low,
     High,
     Critical,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Lang {
     #[default]
@@ -180,6 +185,8 @@ impl Event {
             (Kind::BruteForce, false) => "Honeypot: repeated attack",
             (Kind::PortScan, true) => "Honeypot : balayage de ports",
             (Kind::PortScan, false) => "Honeypot: port scan",
+            (Kind::Setting, true) => "Honeypot : réglage modifié",
+            (Kind::Setting, false) => "Honeypot: setting changed",
             (Kind::Test, true) => "Honeypot : test",
             (Kind::Test, false) => "Honeypot: test",
         };
@@ -191,6 +198,10 @@ impl Event {
                 "Test alert: the alert chain works."
             }
             .to_string();
+            return;
+        }
+        if self.kind == Kind::Setting {
+            self.message = self.detail.clone().unwrap_or_default();
             return;
         }
         let mut m = self.ip.map(|ip| ip.to_string()).unwrap_or_default();

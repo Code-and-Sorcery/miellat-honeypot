@@ -19,7 +19,7 @@ cp scripts/ha/configuration.yaml "$dir/config/"
 echo "[]" > "$dir/config/automations.yaml"
 cp -R blueprints/automation "$dir/config/blueprints/"
 printf 'listener 1883\nallow_anonymous true\n' > "$dir/mosquitto.conf"
-echo '{"language":"fr","webhook_id":"test-alert","heartbeat_webhook_id":"test-beat","cooldown_seconds":1}' > "$dir/options.json"
+echo '{"language":"auto","webhook_id":"test-alert","heartbeat_webhook_id":"test-beat","cooldown_seconds":1}' > "$dir/options.json"
 # Same addresses as Home Assistant: the panel only answers to 172.30.32.2.
 docker network create --subnet 172.30.32.0/23 --ip-range 172.30.33.0/24 "$id" >/dev/null
 docker run -d --name "$id-mqtt" --network "$id" --network-alias mqtt \

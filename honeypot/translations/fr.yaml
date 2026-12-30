@@ -1,7 +1,7 @@
 configuration:
   language:
     name: "Langue"
-    description: "Langue des messages d'alerte."
+    description: "auto : la langue de Home Assistant, lue à l'ouverture du panneau. L'anglais sert pour les autres langues."
   profile:
     name: "Profil du leurre"
     description: "Ce que l'appareil prétend être : un NAS, une caméra ou une imprimante."

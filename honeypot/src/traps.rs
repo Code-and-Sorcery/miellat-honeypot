@@ -85,6 +85,9 @@ pub async fn serve(listener: TcpListener, service: Service, hub: Arc<Hub>, decoy
                 continue;
             }
         };
+        if !hub.decoy_on(service) {
+            continue;
+        }
         // Reported before any limit applies, so a flood cannot hide a visit.
         hub.observe(ip, service, Kind::Connection, None, None);
         let Some(slot) = hub.slot(ip) else { continue };

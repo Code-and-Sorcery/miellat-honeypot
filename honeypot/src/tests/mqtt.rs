@@ -1,10 +1,14 @@
 use super::*;
+use crate::hub::TOPIC_RESULT;
 
 #[test]
 fn discovery_fits_in_one_packet() {
-    let text = discovery().to_string();
+    let text = discovery(Lang::En).to_string();
     assert!(text.len() < 30 * 1024, "{}", text.len());
-    assert_eq!(discovery()["components"].as_object().unwrap().len(), 22);
+    assert_eq!(
+        discovery(Lang::En)["components"].as_object().unwrap().len(),
+        36
+    );
 }
 
 use crate::config::Options;
@@ -15,7 +19,7 @@ use tokio::time::timeout;
 
 #[test]
 fn discovery_content() {
-    let d = discovery();
+    let d = discovery(Lang::En);
     let c = &d["components"];
     assert!(c["running"].get("availability_topic").is_none());
     assert!(c["running"].get("icon").is_none());
@@ -27,6 +31,17 @@ fn discovery_content() {
     );
     assert_eq!(c["alerts_ftp"]["enabled_by_default"], true);
     assert_eq!(c["alerts_rdp"]["enabled_by_default"], false);
+    assert_eq!(c["decoy_ftp"]["enabled_by_default"], true);
+    assert_eq!(c["decoy_rdp"]["enabled_by_default"], false);
+    // The commands behind the entities must be understood.
+    let orders =
+        c.as_object().unwrap().values().flat_map(|c| {
+            ["payload_on", "payload_off", "payload_press"].map(|key| c[key].as_str())
+        });
+    let orders: Vec<_> = orders.flatten().filter(|o| o.starts_with('{')).collect();
+    assert_eq!(orders.len(), 2 * 13 + 3);
+    let hub = Hub::new(&Options::default(), "/nonexistent/s.json".into()).unwrap();
+    assert!(orders.iter().all(|o| hub.understands(o)));
     assert_eq!(c["last_severity"]["options"][2], "critical");
     assert_eq!(c["known_devices"]["entity_category"], "diagnostic");
 }
@@ -167,6 +182,28 @@ async fn full_session() {
     publish(&mut stream, TOPIC_COMMAND, &known(3), false).await;
     let (_, state) = message(&mut stream, TOPIC_STATE).await;
     assert!(state.contains(r#""known":["10.0.0.3"]"#), "{state}");
+    let (_, answer) = message(&mut stream, TOPIC_RESULT).await;
+    assert!(answer.contains(r#""ok":true"#), "{answer}");
+
+    // Mistakes are answered too, with what helps to find the sender.
+    let wrong = r#"{"action":"nope","request":"mine"}"#;
+    publish(&mut stream, TOPIC_COMMAND, wrong, false).await;
+    let (retained, answer) = message(&mut stream, TOPIC_RESULT).await;
+    assert!(!retained && answer.contains(r#""ok":false"#) && answer.contains("mine"));
+
+    // The end of an ignored device is told without waiting for the next alert.
+    let short = r#"{"action":"ignore","ip":"10.0.0.9","minutes":1}"#;
+    publish(&mut stream, TOPIC_COMMAND, short, false).await;
+    assert!(
+        message(&mut stream, TOPIC_STATE)
+            .await
+            .1
+            .contains("10.0.0.9")
+    );
+    hub.end_ignored();
+    let state = timeout(RESEND * 3, message(&mut stream, TOPIC_STATE)).await;
+    assert!(!state.unwrap().1.contains("10.0.0.9"));
+
     hub.test();
     let (retained, event) = message(&mut stream, TOPIC_EVENT).await;
     assert!(!retained && event.contains(r#""event_type":"test""#));
@@ -219,4 +256,14 @@ async fn broker_without_password() {
 fn merging_objects() {
     let merged = merge(json!({"a": 1, "b": 1}), json!({"b": 2, "c": 3}));
     assert_eq!(merged, json!({"a": 1, "b": 2, "c": 3}));
+}
+
+#[test]
+fn entities_have_french_names() {
+    let (en, fr) = (discovery(Lang::En), discovery(Lang::Fr));
+    for (id, entity) in en["components"].as_object().unwrap() {
+        let other = &fr["components"][id];
+        assert_ne!(entity["name"], other["name"], "{id} is not translated");
+        assert_eq!(entity["unique_id"], other["unique_id"]);
+    }
 }
