@@ -19,8 +19,9 @@ Cette unique automatisation prévient aussi quand le honeypot s'arrête (un hone
 alerte levée pendant un redémarrage de Home Assistant est renvoyée ensuite.
 
 Il faut l'app **Mosquitto broker** et l'intégration **MQTT** ; le guide le signale si elles manquent.
-Vous pouvez choisir plusieurs téléphones. Automatisation créée avant cette possibilité ? Dans la liste
-des blueprints, menu de *Honeypot*, choisissez **Réimporter le blueprint**.
+Vous pouvez choisir plusieurs téléphones. Si votre automatisation date d'avant cette possibilité,
+réimportez le blueprint (menu de *Honeypot* dans la liste des blueprints), puis supprimez-la et
+recréez-la. Sans cela, elle continue de prévenir son unique téléphone.
 
 ### 3. Vérifier avec un vrai appareil
 
