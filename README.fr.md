@@ -38,8 +38,14 @@
 - **En français et en anglais** : l'app suit la langue de Home Assistant.
 - **Alertes utiles** : trois niveaux de gravité, événements similaires regroupés, détection des
   balayages et des attaques répétées.
+- **Vous gardez la main** : mettez les alertes en pause, coupez un leurre, ou ignorez un appareil en le
+  choisissant par son nom, pour une heure ou pour toujours.
+- **Fait pour vos automatisations** : chaque alerte peut déclencher vos actions, un bouton à vous
+  s'ajoute aux notifications, et une [API documentée](docs/api.fr.md) commande le reste.
 - **Minuscule** : image d'environ 0,5 Mo, environ 1 Mo de mémoire. Un Home Assistant Green suffit largement.
-- **Peu de droits** : pas d'accès à l'API de Home Assistant, pas de root, pas de shell, profil AppArmor.
+- **Peu de droits** : l'app n'a pas accès à l'API de Home Assistant. Pas de root, pas de shell, profil
+  AppArmor. Seul le panneau, dans votre navigateur, lit la langue et le nom de vos appareils ; l'app ne
+  reçoit que la langue, et l'adresse des appareils que vous ignorez.
 - **Discrète avec vos données** : les mots de passe tapés ne sont jamais enregistrés ni envoyés.
 - **Rien ne sort de chez vous** : aucun service externe, aucune télémétrie. Seules les notifications
   passent par l'app mobile de Home Assistant.

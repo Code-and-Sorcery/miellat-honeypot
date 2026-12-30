@@ -38,8 +38,14 @@
 - **In English and French**: the app follows the language of Home Assistant.
 - **Useful alerts**: three severity levels, similar events grouped, detection of scans and repeated
   attacks.
+- **You stay in control**: pause alerts, turn a decoy off, or ignore a device by choosing it by name,
+  for an hour or for good.
+- **Made for your automations**: every alert can trigger your actions, a button of your own can be added
+  to notifications, and a [documented API](docs/api.md) drives the rest.
 - **Tiny**: an image of about 0.5 MB, about 1 MB of memory. A Home Assistant Green is more than enough.
-- **Few permissions**: no access to the Home Assistant API, no root, no shell, an AppArmor profile.
+- **Few permissions**: the app has no access to the Home Assistant API. No root, no shell, an AppArmor
+  profile. Only the panel, in your browser, reads the language and the names of your devices; the app is
+  only given the language, and the address of the devices you ignore.
 - **Discreet with your data**: typed passwords are never stored nor sent.
 - **Nothing leaves your home**: no external service, no telemetry. Only notifications go through the
   Home Assistant mobile app.
