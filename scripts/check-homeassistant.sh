@@ -18,7 +18,7 @@ mkdir -p "$dir/config/blueprints" "$dir/log"
 cp scripts/ha/configuration.yaml "$dir/config/"
 cp -R blueprints/automation "$dir/config/blueprints/"
 printf 'listener 1883\nallow_anonymous true\n' > "$dir/mosquitto.conf"
-echo '{"language":"fr","webhook_id":"test-alert","heartbeat_webhook_id":"test-beat"}' > "$dir/options.json"
+echo '{"language":"fr","webhook_id":"test-alert","heartbeat_webhook_id":"test-beat","cooldown_seconds":1}' > "$dir/options.json"
 docker network create "$id" >/dev/null
 docker run -d --name "$id-mqtt" --network "$id" --network-alias mqtt \
   -v "$dir/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" eclipse-mosquitto:2 >/dev/null

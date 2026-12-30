@@ -115,14 +115,43 @@ assert state("sensor.honeypot_last_severity")["state"] == "high"
 assert "intruder" in state("sensor.honeypot_last_alert")["attributes"]["message"]
 assert state("event.honeypot_alert")["attributes"]["event_type"] == "login_attempt"
 
+# Buttons of other notifications, or a malformed address, must do nothing.
+for other in ("OTHER_APP_BUTTON", "HONEYPOT_KNOWN_", 'HONEYPOT_KNOWN_1.2.3.4","x":"'):
+    call("POST", "/api/events/mobile_app_notification_action", {"action": other})
+time.sleep(1)
+assert state("sensor.honeypot_known_devices")["state"] == "0"
 call("POST", "/api/events/mobile_app_notification_action", {"action": buttons[1]["action"]})
 wait("'known device' button works", lambda: state("sensor.honeypot_known_devices")["state"] == "1")
-before = state("sensor.honeypot_alerts_24h")["state"]
-login("again")
-time.sleep(1)
-assert state("sensor.honeypot_alerts_24h")["state"] == before
+
+
+def total():
+    return int(state("sensor.honeypot_alerts_24h")["state"])
+
+
+def silent(user):
+    """True when a login raises no alert, once the 1 second grouping delay is over."""
+    time.sleep(1.5)
+    before = total()
+    login(user)
+    time.sleep(1.5)
+    return total() == before
+
+
+assert silent("known"), "a known device still raises alerts"
 call("POST", "/api/services/button/press", {"entity_id": "button.honeypot_forget"})
 wait("'forget' button works", lambda: state("sensor.honeypot_known_devices")["state"] == "0")
+assert not silent("forgotten"), "alerts do not come back"
+call("POST", "/api/events/mobile_app_notification_action", {"action": buttons[0]["action"]})
+assert silent("muted"), "'ignore' button does not work"
+print("ok: 'ignore' button works")
+
+# A noisy attacker must not hide what comes next: every alert goes through.
+for n in range(1, 41):
+    call("POST", "/api/webhook/test-alert", {
+        "event_type": "login_attempt", "severity": "high", "ip": f"10.9.8.{n}",
+        "title": "flood", "message": f"flood number {n}."})
+wait("40 alerts in a row all reach the phone",
+     lambda: sum(m.get("title") == "flood" for m in sink()) == 40, 15)
 
 call("POST", "/api/services/automation/trigger", {"entity_id": "automation.weekly"})
 wait("weekly summary is sent", sent("alerte(s) en 7 jours"))

@@ -61,14 +61,19 @@ blueprint:
             - label: Attaques seulement
               value: critical
 
+# Rien n'attend un appui sur un bouton : une rafale d'alertes n'en cache aucune.
 mode: parallel
-max: 20
+max: 100
 
 triggers:
   - trigger: webhook
+    id: alert
     webhook_id: !input webhook_id
     allowed_methods: [POST]
     local_only: true
+  - trigger: event
+    id: button
+    event_type: mobile_app_notification_action
 
 variables:
   notify_action: !input notify_action
@@ -76,27 +81,40 @@ variables:
   extra_minimum: !input extra_minimum
   buttons: !input buttons
   levels: {low: 1, high: 2, critical: 3, test: 4}
-  event_type: "{{ trigger.json.event_type | default('') }}"
-  severity: "{{ trigger.json.severity | default('') }}"
-  ip: "{{ trigger.json.ip or '' }}"
+  data: "{{ trigger.json if trigger.id == 'alert' else {} }}"
+  # Bouton appuyé : HONEYPOT_IGNORE_<adresse> ou HONEYPOT_KNOWN_<adresse>.
+  pressed: "{{ trigger.event.data.action | default('') if trigger.id == 'button' else '' }}"
+  severity: "{{ data.severity | default('') }}"
+  ip: "{{ data.ip or '' if data.ip is defined else '' }}"
   # Nom connu de Home Assistant pour cette adresse, si une intégration le fournit.
   device: >-
     {{ states.device_tracker | selectattr('attributes.ip', 'defined')
        | selectattr('attributes.ip', 'eq', ip) | map(attribute='name') | first | default('')
        if ip else '' }}
-  title: "{{ trigger.json.title | default('Honeypot') }}"
+  title: "{{ data.title | default('Honeypot') }}"
   message: >-
-    {{ trigger.json.message | default('') }}{{ ' (' ~ device ~ ')' if device else '' }}
-  # Identifiants propres à cette notification, pour reconnaître ses boutons.
-  uid: "{{ now().timestamp() | int }}_{{ range(10000, 99999) | random }}"
-  ignore_id: "HONEYPOT_IGNORE_{{ uid }}"
-  known_id: "HONEYPOT_KNOWN_{{ uid }}"
+    {{ data.message | default('') }}{{ ' (' ~ device ~ ')' if device else '' }}
 
 conditions:
   - condition: template
-    value_template: "{{ levels.get(severity, 0) >= levels[minimum] }}"
+    value_template: >-
+      {{ levels.get(severity, 0) >= levels[minimum] if trigger.id == 'alert'
+         else buttons and pressed is match('HONEYPOT_(IGNORE|KNOWN)_[0-9a-fA-F.:]+$') }}
 
 actions:
+  - if:
+      - condition: trigger
+        id: button
+    then:
+      - action: mqtt.publish
+        data:
+          topic: honeypot/command
+          qos: 1
+          payload: >-
+            {% set target = pressed.split('_')[2] %}
+            {{ ({'action': 'known', 'ip': target} if pressed.startswith('HONEYPOT_KNOWN_')
+                else {'action': 'ignore', 'ip': target, 'minutes': 60}) | to_json }}
+      - stop: Bouton traité
   - action: "{{ notify_action }}"
     continue_on_error: true
     data:
@@ -105,8 +123,8 @@ actions:
       data: >-
         {% set urgent = severity == 'critical' %}
         {% set choices = [
-          {'action': ignore_id, 'title': 'Ignorer 1 h'},
-          {'action': known_id, 'title': 'Appareil connu'}
+          {'action': 'HONEYPOT_IGNORE_' ~ ip, 'title': 'Ignorer 1 h'},
+          {'action': 'HONEYPOT_KNOWN_' ~ ip, 'title': 'Appareil connu'}
         ] if buttons and ip else [] %}
         {{ {
           'channel': 'Honeypot',
@@ -121,27 +139,3 @@ actions:
         value_template: >-
           {{ severity != 'test' and levels.get(severity, 0) >= levels[extra_minimum] }}
     then: !input extra_actions
-  - if:
-      - condition: template
-        value_template: "{{ buttons and ip != '' }}"
-    then:
-      - wait_for_trigger:
-          - trigger: event
-            event_type: mobile_app_notification_action
-            event_data:
-              action: "{{ ignore_id }}"
-            id: ignore
-          - trigger: event
-            event_type: mobile_app_notification_action
-            event_data:
-              action: "{{ known_id }}"
-            id: known
-        timeout: "12:00:00"
-        continue_on_timeout: false
-      - action: mqtt.publish
-        data:
-          topic: honeypot/command
-          qos: 1
-          payload: >-
-            {{ ({'action': 'known', 'ip': ip} if wait.trigger.id == 'known'
-                else {'action': 'ignore', 'ip': ip, 'minutes': 60}) | to_json }}
