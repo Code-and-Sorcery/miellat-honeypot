@@ -7,22 +7,22 @@ configuration:
     description: "Ce que l'appareil prétend être : un NAS, une caméra ou une imprimante."
   webhook_id:
     name: "ID du webhook d'alerte"
-    description: "Même ID que dans l'automatisation « Honeypot - Alerte ». À garder secret."
+    description: "Sans MQTT seulement. Même ID que dans l'automatisation « Honeypot - Alerte ». À garder secret."
   heartbeat_webhook_id:
     name: "ID du webhook de signal de vie"
-    description: "Même ID que dans l'automatisation « Honeypot - Silence ». Différent de celui d'alerte."
+    description: "Sans MQTT seulement. Même ID que dans l'automatisation « Honeypot - Silence ». Différent de celui d'alerte."
   homeassistant_url:
     name: "URL de Home Assistant"
     description: "Utile seulement si Home Assistant n'utilise pas le port 8123. Commence par http://."
   mqtt:
     name: "Entités MQTT"
-    description: "Crée capteurs et boutons quand une app de broker MQTT est installée."
+    description: "Activé par défaut : notifications simplifiées, capteurs et boutons."
   ignored_ips:
     name: "Adresses ignorées"
     description: "Adresses ou réseaux qui ne déclenchent jamais d'alerte, ex. 192.168.1.10 ou 192.168.1.0/28."
   cooldown_seconds:
     name: "Délai de regroupement"
-    description: "Durée, en secondes, pendant laquelle les événements similaires d'une adresse sont regroupés."
+    description: "Durée, en secondes, pendant laquelle les événements similaires d'une adresse sont regroupés. 300 par défaut."
   test_on_start:
     name: "Test au démarrage"
     description: "Envoie une alerte de test à chaque démarrage de l'app."

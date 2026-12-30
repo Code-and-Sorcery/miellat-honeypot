@@ -1,8 +1,8 @@
 blueprint:
   name: Honeypot - Alerte
   description: >-
-    Prévient quand quelqu'un touche au honeypot. Choisissez un ID de webhook long
-    et aléatoire, puis copiez-le dans la configuration de l'app.
+    Prévient quand quelqu'un touche au honeypot, sans MQTT. Copiez l'ID de webhook
+    affiché par le panneau de l'app. Avec MQTT, préférez le blueprint « Honeypot ».
   domain: automation
   author: Code and Sorcery
   source_url: https://github.com/Code-and-Sorcery/home-assistant-honeypot/blob/main/blueprints/automation/honeypot/alerte.yaml
@@ -11,7 +11,7 @@ blueprint:
   input:
     webhook_id:
       name: ID du webhook
-      description: Même valeur que « ID du webhook d'alerte » dans l'app. À garder secret.
+      description: ID d'alerte affiché par le panneau de l'app. À garder secret.
       selector:
         text:
     notify_action:

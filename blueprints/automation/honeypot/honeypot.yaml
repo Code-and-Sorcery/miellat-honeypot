@@ -1,0 +1,168 @@
+blueprint:
+  name: Honeypot
+  description: >-
+    Prévient sur votre téléphone quand quelqu'un touche au honeypot, ou quand le honeypot
+    s'arrête. Choisissez le téléphone, enregistrez : c'est tout. Nécessite MQTT.
+  domain: automation
+  author: Code and Sorcery
+  source_url: https://github.com/Code-and-Sorcery/home-assistant-honeypot/blob/main/blueprints/automation/honeypot/honeypot.yaml
+  homeassistant:
+    min_version: "2025.10.0"
+  input:
+    phone:
+      name: Téléphone à prévenir
+      description: Un appareil sur lequel l'app mobile Home Assistant est installée.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    options:
+      name: Options
+      icon: mdi:cog
+      collapsed: true
+      input:
+        minimum:
+          name: Gravité minimale
+          default: low
+          selector:
+            select:
+              options:
+                - label: Toute connexion
+                  value: low
+                - label: Tentatives d'identification et attaques
+                  value: high
+                - label: Attaques seulement
+                  value: critical
+        extra_actions:
+          name: Actions en plus
+          description: >-
+            Lampe rouge, sirène, etc. Les variables severity, ip, message et device
+            sont utilisables dans les modèles.
+          default: []
+          selector:
+            action:
+        extra_minimum:
+          name: Gravité minimale pour les actions en plus
+          default: high
+          selector:
+            select:
+              options:
+                - label: Toute connexion
+                  value: low
+                - label: Tentatives d'identification et attaques
+                  value: high
+                - label: Attaques seulement
+                  value: critical
+        running:
+          name: Capteur d'état du honeypot
+          default: binary_sensor.honeypot_running
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+                  integration: mqtt
+        offline_minutes:
+          name: Durée d'arrêt avant d'être prévenu
+          default: 5
+          selector:
+            number:
+              min: 1
+              max: 120
+              unit_of_measurement: min
+
+# Rien n'attend un appui sur un bouton : une rafale d'alertes n'en cache aucune.
+mode: parallel
+max: 100
+
+triggers:
+  - trigger: mqtt
+    id: alert
+    topic: honeypot/notify
+  - trigger: state
+    id: offline
+    entity_id: !input running
+    to: ["off", "unavailable"]
+    for:
+      minutes: !input offline_minutes
+  - trigger: event
+    id: button
+    event_type: mobile_app_notification_action
+
+variables:
+  minimum: !input minimum
+  extra_minimum: !input extra_minimum
+  levels: {low: 1, high: 2, critical: 3, test: 4}
+  data: "{{ trigger.payload_json if trigger.id == 'alert' else {} }}"
+  # Bouton appuyé : HONEYPOT_IGNORE_<adresse> ou HONEYPOT_KNOWN_<adresse>.
+  pressed: "{{ trigger.event.data.action | default('') if trigger.id == 'button' else '' }}"
+  severity: "{{ data.severity | default('') }}"
+  ip: "{{ data.ip or '' if data.ip is defined else '' }}"
+  # Nom connu de Home Assistant pour cette adresse, si une intégration le fournit.
+  device: >-
+    {{ states.device_tracker | selectattr('attributes.ip', 'defined')
+       | selectattr('attributes.ip', 'eq', ip) | map(attribute='name') | first | default('')
+       if ip else '' }}
+  message: >-
+    {{ data.message | default('') }}{{ ' (' ~ device ~ ')' if device else '' }}
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ trigger.id != 'button' or pressed is match('HONEYPOT_(IGNORE|KNOWN)_[0-9a-fA-F.:]+$') }}
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: button
+        sequence:
+          - action: mqtt.publish
+            data:
+              topic: honeypot/command
+              qos: 1
+              payload: >-
+                {% set target = pressed.split('_')[2] %}
+                {{ ({'action': 'known', 'ip': target} if pressed.startswith('HONEYPOT_KNOWN_')
+                    else {'action': 'ignore', 'ip': target, 'minutes': 60}) | to_json }}
+      - conditions:
+          - condition: trigger
+            id: offline
+        sequence:
+          - device_id: !input phone
+            domain: mobile_app
+            type: notify
+            title: "Honeypot : arrêté"
+            message: L'app Honeypot ne répond plus. Vérifiez qu'elle est démarrée.
+    default:
+      # Accusé de réception : sans lui, l'app renvoie l'alerte (Home Assistant redémarrait).
+      - action: mqtt.publish
+        continue_on_error: true
+        data:
+          topic: honeypot/command
+          qos: 1
+          payload: "{{ {'action': 'received', 'id': data.id} | to_json }}"
+      - condition: template
+        value_template: "{{ levels.get(severity, 0) >= levels[minimum] }}"
+      - device_id: !input phone
+        domain: mobile_app
+        type: notify
+        continue_on_error: true
+        title: "{{ data.title | default('Honeypot') }}"
+        message: "{{ message }}"
+        data:
+          channel: Honeypot
+          importance: high
+          ttl: 0
+          priority: high
+          push:
+            interruption-level: "{{ 'time-sensitive' if severity == 'critical' else 'active' }}"
+          actions: >-
+            {{ [
+              {'action': 'HONEYPOT_IGNORE_' ~ ip, 'title': 'Ignorer 1 h'},
+              {'action': 'HONEYPOT_KNOWN_' ~ ip, 'title': 'Appareil connu'}
+            ] if ip else [] }}
+      - if:
+          - condition: template
+            value_template: >-
+              {{ severity != 'test' and levels.get(severity, 0) >= levels[extra_minimum] }}
+        then: !input extra_actions

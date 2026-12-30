@@ -6,8 +6,10 @@ use crate::state::State;
 use crate::tracker::Tracker;
 use rumqttc::{AsyncClient, QoS};
 use std::collections::{HashMap, VecDeque};
+use std::io::Read;
 use std::net::IpAddr;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 use tokio::sync::Notify;
@@ -16,9 +18,21 @@ const MAX_CONNECTIONS: usize = 64;
 const MAX_CONNECTIONS_PER_IP: usize = 8;
 const MAX_QUEUE: usize = 200;
 const MAX_MUTED: usize = 256;
+/// Fewer than what the MQTT client and the automation can take at once.
+const MAX_RESENT: usize = 32;
 
 pub const TOPIC_STATE: &str = "honeypot/state";
 pub const TOPIC_EVENT: &str = "honeypot/event";
+/// Read by the automation, which answers with a "received" command.
+pub const TOPIC_NOTIFY: &str = "honeypot/notify";
+/// Without an answer after this time, the automation is probably missing.
+const LATE: Duration = Duration::from_secs(120);
+
+struct Waiting {
+    id: u64,
+    since: Instant,
+    event: Event,
+}
 
 pub struct Hub {
     lang: Lang,
@@ -29,9 +43,14 @@ pub struct Hub {
     pub state: Mutex<State>,
     state_path: PathBuf,
     webhook: bool,
+    heartbeat: bool,
     queue: Mutex<VecDeque<Event>>,
     pub queued: Notify,
     pub mqtt: OnceLock<AsyncClient>,
+    /// Connected to the broker right now.
+    pub online: AtomicBool,
+    waiting: Mutex<VecDeque<Waiting>>,
+    last_id: AtomicU64,
 }
 
 /// A poisoned lock only means another connection panicked: the data is still usable.
@@ -64,9 +83,13 @@ impl Hub {
             state: Mutex::new(State::load(&state_path)),
             state_path,
             webhook: options.webhook_id.is_some(),
+            heartbeat: options.heartbeat_webhook_id.is_some(),
             queue: Mutex::default(),
             queued: Notify::new(),
             mqtt: OnceLock::new(),
+            online: AtomicBool::new(false),
+            waiting: Mutex::default(),
+            last_id: AtomicU64::new(0),
         })
     }
 
@@ -134,11 +157,71 @@ impl Hub {
         {
             eprintln!("MQTT queue is full, event not sent there");
         }
+        self.notify(&event);
         self.publish_state();
-        if self.webhook {
+        if self.webhook || lock(&self.state).webhooks.is_some() {
             self.requeue(event, false);
             self.queued.notify_one();
         }
+    }
+
+    /// Hands an alert to the automation, and keeps it until the answer.
+    fn notify(&self, event: &Event) {
+        let id = self.last_id.fetch_add(1, Relaxed) + 1;
+        self.publish_alert(id, event);
+        if !lock(&self.state).linked {
+            return;
+        }
+        let mut waiting = lock(&self.waiting);
+        if waiting.len() >= MAX_QUEUE {
+            waiting.pop_front();
+        }
+        waiting.push_back(Waiting {
+            id,
+            since: Instant::now(),
+            event: event.clone(),
+        });
+    }
+
+    fn publish_alert(&self, id: u64, event: &Event) {
+        if self.online.load(Relaxed)
+            && let Some(client) = self.mqtt.get()
+        {
+            let mut alert = serde_json::json!(event);
+            alert["id"] = id.into();
+            let _ = client.try_publish(TOPIC_NOTIFY, QoS::AtLeastOnce, false, alert.to_string());
+        }
+    }
+
+    /// Sends again the alerts older than this without an answer: Home Assistant was restarting.
+    pub fn resend(&self, older_than: Duration) {
+        for alert in lock(&self.waiting).iter().take(MAX_RESENT) {
+            if alert.since.elapsed() >= older_than {
+                self.publish_alert(alert.id, &alert.event);
+            }
+        }
+    }
+
+    pub fn webhooks(&self) -> Option<[String; 2]> {
+        lock(&self.state).webhooks.clone()
+    }
+
+    /// Creates secret webhook IDs, once, for homes without MQTT.
+    pub fn create_webhooks(&self) -> std::io::Result<()> {
+        if self.webhooks().is_some() {
+            return Ok(());
+        }
+        let mut random = [0; 32];
+        std::fs::File::open("/dev/urandom")?.read_exact(&mut random)?;
+        let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
+        let ids = [
+            format!("honeypot-{}", hex(&random[..16])),
+            format!("honeypot-life-{}", hex(&random[16..])),
+        ];
+        lock(&self.state).webhooks = Some(ids);
+        self.save();
+        self.queued.notify_one();
+        Ok(())
     }
 
     pub fn publish_state(&self) {
@@ -174,7 +257,42 @@ impl Hub {
         }
     }
 
-    /// Commands sent by Home Assistant over MQTT.
+    /// Everything the panel shows.
+    pub fn panel(&self) -> serde_json::Value {
+        let muted = {
+            let mut muted = lock(&self.muted);
+            let now = Instant::now();
+            muted.retain(|_, until| *until > now);
+            muted.keys().copied().collect::<Vec<_>>()
+        };
+        let late = lock(&self.waiting)
+            .front()
+            .is_some_and(|alert| alert.since.elapsed() >= LATE);
+        let mut state = lock(&self.state);
+        let now = unix_now();
+        serde_json::json!({
+            "language": if self.lang == Lang::Fr { "fr" } else { "en" },
+            "summary": state.summary(now),
+            "details": state.details(now),
+            "muted": muted,
+            "webhook": self.webhook,
+            "heartbeat": self.heartbeat,
+            "mqtt": self.online.load(Relaxed),
+            "linked": state.linked,
+            "late": late,
+            "webhooks": state.webhooks,
+        })
+    }
+
+    /// Only offered by the panel: over MQTT, an intruder could use it to hide.
+    pub fn reset(&self) {
+        lock(&self.state).reset();
+        println!("alerts and counters cleared");
+        self.save();
+        self.publish_state();
+    }
+
+    /// Commands sent by the panel, or by Home Assistant over MQTT.
     pub fn command(&self, payload: &[u8]) {
         #[derive(serde::Deserialize)]
         #[serde(tag = "action", rename_all = "snake_case")]
@@ -183,6 +301,7 @@ impl Hub {
             Ignore { ip: IpAddr, minutes: u64 },
             Known { ip: IpAddr },
             Forget,
+            Received { id: u64 },
         }
         match serde_json::from_slice(payload) {
             Ok(Command::Test) => self.test(),
@@ -208,7 +327,15 @@ impl Hub {
                 self.save();
                 self.publish_state();
             }
-            Err(e) => eprintln!("invalid MQTT command: {e}"),
+            Ok(Command::Received { id }) => {
+                lock(&self.waiting).retain(|alert| alert.id != id);
+                let known = std::mem::replace(&mut lock(&self.state).linked, true);
+                if !known {
+                    println!("the Home Assistant automation answers");
+                    self.save();
+                }
+            }
+            Err(e) => eprintln!("invalid command: {e}"),
         }
     }
 }

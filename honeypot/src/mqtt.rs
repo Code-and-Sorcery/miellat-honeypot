@@ -7,11 +7,13 @@ use rumqttc::{AsyncClient, Event, LastWill, MqttOptions, Packet, QoS};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
+use std::sync::atomic::Ordering::Relaxed;
 use std::time::Duration;
 use tokio::time::sleep;
 
 const BROKER_RETRY: Duration = SECOND.saturating_mul(60);
 const RECONNECT: Duration = SECOND.saturating_mul(10);
+const RESEND: Duration = SECOND.saturating_mul(30);
 const TOPIC_STATUS: &str = "honeypot/status";
 const TOPIC_COMMAND: &str = "honeypot/command";
 const TOPIC_DISCOVERY: &str = "homeassistant/device/honeypot/config";
@@ -73,10 +75,18 @@ pub async fn run(hub: Arc<Hub>, supervisor: String, token: String) {
     }
     let (client, mut events) = AsyncClient::new(options, 64);
     let _ = hub.mqtt.set(client.clone());
+    let again = hub.clone();
+    tokio::spawn(async move {
+        loop {
+            sleep(RESEND).await;
+            again.resend(RESEND);
+        }
+    });
     loop {
         match events.poll().await {
             Ok(Event::Incoming(Packet::ConnAck(_))) => {
                 println!("MQTT connected");
+                hub.online.store(true, Relaxed);
                 let _ = client.try_subscribe(TOPIC_COMMAND, QoS::AtLeastOnce);
                 let config = discovery().to_string();
                 let _ = client.try_publish(TOPIC_DISCOVERY, QoS::AtLeastOnce, true, config);
@@ -89,6 +99,7 @@ pub async fn run(hub: Arc<Hub>, supervisor: String, token: String) {
             }
             Ok(_) => {}
             Err(e) => {
+                hub.online.store(false, Relaxed);
                 eprintln!("MQTT connection lost, retrying: {e}");
                 sleep(RECONNECT).await;
             }

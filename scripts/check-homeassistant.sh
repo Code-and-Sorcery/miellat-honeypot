@@ -16,10 +16,12 @@ trap cleanup EXIT
 
 mkdir -p "$dir/config/blueprints" "$dir/log"
 cp scripts/ha/configuration.yaml "$dir/config/"
+echo "[]" > "$dir/config/automations.yaml"
 cp -R blueprints/automation "$dir/config/blueprints/"
 printf 'listener 1883\nallow_anonymous true\n' > "$dir/mosquitto.conf"
 echo '{"language":"fr","webhook_id":"test-alert","heartbeat_webhook_id":"test-beat","cooldown_seconds":1}' > "$dir/options.json"
-docker network create "$id" >/dev/null
+# Same addresses as Home Assistant: the panel only answers to 172.30.32.2.
+docker network create --subnet 172.30.32.0/23 --ip-range 172.30.33.0/24 "$id" >/dev/null
 docker run -d --name "$id-mqtt" --network "$id" --network-alias mqtt \
   -v "$dir/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" eclipse-mosquitto:2 >/dev/null
 docker run -d --name "$id-sink" --network "$id" --network-alias sink --network-alias supervisor \
@@ -32,13 +34,20 @@ docker create --name "$id-app" --network "$id" --network-alias honeypot -v "$id:
 docker cp -q "$dir/options.json" "$id-app:/data/options.json"
 docker start "$id-app" >/dev/null
 
-# The checker asks for the app to be stopped by creating a file.
+# The checker asks for a restart of Home Assistant, then for the app to be stopped, by creating a file.
 (for _ in $(seq 480); do
+  if [ -e "$dir/log/restart" ]; then
+    rm "$dir/log/restart"
+    docker stop -t 60 "$id-ha" >/dev/null
+    touch "$dir/log/stopped"
+    sleep 5
+    docker start "$id-ha" >/dev/null
+  fi
   if [ -e "$dir/log/stop" ]; then docker stop "$id-app" >/dev/null; break; fi
   sleep 0.5
 done) &
 stopper=$!
-if ! docker run --rm --network "$id" -v "$PWD/scripts/ha:/t:ro" -v "$dir/log:/log" python:3-alpine python -u /t/check.py; then
+if ! docker run --rm --network "$id" --ip 172.30.32.2 -v "$PWD/scripts/ha:/t:ro" -v "$dir/log:/log" python:3-alpine python -u /t/check.py; then
   kill "$stopper" && wait "$stopper" 2>/dev/null || true
   echo "--- app"; docker logs "$id-app" 2>&1 | tail -30
   echo "--- Home Assistant"; docker logs "$id-ha" 2>&1 | grep -E 'ERROR|WARNING' | tail -30

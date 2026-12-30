@@ -11,7 +11,7 @@ blueprint:
   input:
     webhook_id:
       name: ID du webhook de signal de vie
-      description: Même valeur que dans l'app, différente de celle du webhook d'alerte.
+      description: Second ID affiché par le panneau de l'app, différent de celui d'alerte.
       selector:
         text:
     notify_action:

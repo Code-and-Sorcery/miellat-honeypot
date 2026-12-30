@@ -8,6 +8,7 @@ fn discovery_fits_in_one_packet() {
 }
 
 use crate::config::Options;
+use crate::hub::TOPIC_NOTIFY;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::timeout;
@@ -169,6 +170,28 @@ async fn full_session() {
     hub.test();
     let (retained, event) = message(&mut stream, TOPIC_EVENT).await;
     assert!(!retained && event.contains(r#""event_type":"test""#));
+
+    // Once the automation has answered, an alert without an answer is sent again.
+    let (retained, first) = message(&mut stream, TOPIC_NOTIFY).await;
+    assert!(!retained && first.contains(r#""id":1"#), "{first}");
+    let received = |id: u8| format!(r#"{{"action":"received","id":{id}}}"#);
+    publish(&mut stream, TOPIC_COMMAND, &received(1), false).await;
+    let linked = async || {
+        while hub.panel()["linked"] != true {
+            sleep(SECOND / 100).await;
+        }
+    };
+    timeout(SECOND * 5, linked()).await.unwrap();
+    hub.test();
+    assert!(
+        message(&mut stream, TOPIC_NOTIFY)
+            .await
+            .1
+            .contains(r#""id":2"#)
+    );
+    let again = timeout(RESEND * 3, message(&mut stream, TOPIC_NOTIFY)).await;
+    assert!(again.unwrap().1.contains(r#""id":2"#));
+    publish(&mut stream, TOPIC_COMMAND, &received(2), false).await;
 
     // Reconnects by itself, and announces itself again.
     drop(stream);

@@ -303,14 +303,14 @@ impl Visit {
     }
 }
 
-struct Request<'a> {
-    method: &'a str,
-    path: &'a str,
-    length: usize,
+pub struct Request<'a> {
+    pub method: &'a str,
+    pub path: &'a str,
+    pub length: usize,
     authorization: bool,
 }
 
-fn parse_head(head: &str) -> Request<'_> {
+pub fn parse_head(head: &str) -> Request<'_> {
     let mut lines = head.lines();
     let mut first = lines.next().unwrap_or("").split(' ');
     let mut request = Request {

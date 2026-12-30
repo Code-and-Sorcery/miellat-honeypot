@@ -4,6 +4,7 @@ mod config;
 mod event;
 mod hub;
 mod mqtt;
+mod panel;
 mod state;
 mod tracker;
 mod traps;
@@ -91,9 +92,16 @@ async fn run(options: Options, hub: Arc<Hub>, decoy: Arc<traps::Decoy>) -> Resul
             .map_err(|e| format!("{}: {e}", service.key()))?;
         tokio::spawn(traps::serve(listener, service, hub.clone(), decoy.clone()));
     }
+    let proxy = env("HONEYPOT_PANEL_CLIENT", panel::PROXY);
+    let proxy = proxy.parse().map_err(text)?;
+    let listener = panel::listen().await.map_err(|e| format!("panel: {e}"))?;
+    tokio::spawn(panel::serve(listener, proxy, hub.clone()));
     println!("honeypot {} ready", env!("CARGO_PKG_VERSION"));
 
     let base = options.homeassistant_url;
+    if options.webhook_id.is_none() && options.heartbeat_webhook_id.is_none() {
+        tokio::spawn(webhook::created(hub.clone(), base.clone()));
+    }
     if let Some(id) = options.webhook_id {
         tokio::spawn(webhook::deliver(hub.clone(), base.clone(), id));
     }

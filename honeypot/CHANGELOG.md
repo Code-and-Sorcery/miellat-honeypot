@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- Panneau intégré : un interrupteur suffit pour l'afficher dans la barre latérale de Home Assistant.
+  État, compteurs, alertes par jour, 20 dernières alertes et réglages, sans MQTT ni tableau de bord.
+- Notifications simplifiées : une seule automatisation, où il suffit de choisir son téléphone. Guide
+  pas à pas dans le panneau. Elle prévient aussi en cas de panne.
+- Une alerte levée pendant un redémarrage de Home Assistant est renvoyée ensuite.
+- Sans MQTT, l'app crée elle-même les ID de webhook. Les anciennes automatisations restent valables.
+- Onglet Configuration allégé : les réglages rares sont masqués par défaut.
+- Bouton pour effacer les alertes et les compteurs, sans réinstaller l'app.
+
 ## 0.3.0
 
 Première version.

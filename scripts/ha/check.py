@@ -1,5 +1,5 @@
 """Drives a real Home Assistant through its public API. Runs on the test network."""
-import ftplib, json, sys, time, urllib.error, urllib.parse, urllib.request
+import ftplib, json, os, sys, time, urllib.error, urllib.parse, urllib.request
 
 HA = "http://homeassistant:8123"
 token = None
@@ -94,6 +94,12 @@ call("POST", "/api/services/button/press", {"entity_id": "button.honeypot_test"}
 wait("the test button reaches the phone", sent("Alerte de test"))
 
 
+def panel(path, body=None, headers={}):
+    request = urllib.request.Request("http://honeypot:8099" + path, body, headers)
+    with urllib.request.urlopen(request, timeout=10) as answer:
+        return answer.read().decode()
+
+
 def login(user):
     ftp = ftplib.FTP()
     ftp.connect("honeypot", 2121, timeout=10)
@@ -145,6 +151,17 @@ call("POST", "/api/events/mobile_app_notification_action", {"action": buttons[0]
 assert silent("muted"), "'ignore' button does not work"
 print("ok: 'ignore' button works")
 
+assert "</html>" in panel("/")
+shown = json.loads(panel("/data"))
+assert shown["mqtt"] and shown["webhook"] and shown["heartbeat"] and len(shown["muted"]) == 1, shown
+assert shown["summary"]["alerts_24h"] == total() == len(shown["details"]["recent"]), shown
+try:
+    panel("/reset", b"")
+    sys.exit("FAILED: the panel accepts orders from other pages")
+except urllib.error.HTTPError as error:
+    assert error.code == 403
+print("ok: the panel shows the same data")
+
 # A noisy attacker must not hide what comes next: every alert goes through.
 for n in range(1, 41):
     call("POST", "/api/webhook/test-alert", {
@@ -153,10 +170,58 @@ for n in range(1, 41):
 wait("40 alerts in a row all reach the phone",
      lambda: sum(m.get("title") == "flood" for m in sink()) == 40, 15)
 
+# The single automation, created like in the interface, with a real mobile app device.
+call("POST", "/api/mobile_app/registrations", {
+    "app_id": "test", "app_name": "test", "app_version": "1", "device_name": "Test phone", "device_id": "test-phone",
+    "manufacturer": "t", "model": "t", "os_name": "t", "os_version": "1", "supports_encryption": False,
+    "app_data": {"push_token": "push-test", "push_url": "http://sink:8000/push"}})
+phone = wait("the phone is registered", lambda: call(
+    "POST", "/api/template", {"template": "{{ device_id('Test phone') or '' }}"}))
+assert not json.loads(panel("/data"))["linked"]
+call("POST", "/api/config/automation/config/single", {"alias": "single", "use_blueprint": {
+    "path": "honeypot/honeypot.yaml", "input": {"phone": phone, "offline_minutes": 0.1, "extra_actions": [
+        {"action": "rest_command.sink", "data": {"payload": {"single": "{{ severity }} {{ ip }}"}}}]}}})
+wait("the single blueprint is loaded", lambda: state("automation.single")["state"] == "on")
+
+
+def pushed(text):
+    return lambda: next((m for m in sink() if m.get("push_token") == "push-test"
+                         and text in json.dumps(m, ensure_ascii=False)), None)
+
+
+panel("/command", b'{"action":"test"}', {"X-Honeypot": "1"})
+wait("the test reaches the chosen phone", pushed("Alerte de test"))
+wait("the panel knows that the automation works", lambda: json.loads(panel("/data"))["linked"])
+panel("/command", b'{"action":"forget"}', {"X-Honeypot": "1"})
+login("single")
+alert = wait("a login attempt reaches the chosen phone", pushed("« single »"))
+buttons = alert["data"]["actions"]
+assert len(buttons) == 2 and alert["data"]["push"]["interruption-level"] == "active", alert
+wait("extra actions of the single automation run", sent('"single": "high'))
+call("POST", "/api/events/mobile_app_notification_action", {"action": buttons[1]["action"]})
+wait("'known device' button works there too", lambda: json.loads(panel("/data"))["summary"]["known"])
+panel("/command", b'{"action":"forget"}', {"X-Honeypot": "1"})
+
+# An alert raised while Home Assistant restarts must not be lost.
+time.sleep(1.5)
+open("/log/restart", "w").close()
+wait("Home Assistant is stopped", lambda: os.path.exists("/log/stopped"), 60)
+login("while-down")
+assert not pushed("« while-down »")()
+wait("an alert raised during a restart arrives afterwards", pushed("« while-down »"), 150)
+time.sleep(1)
+assert sum("« while-down »" in json.dumps(m, ensure_ascii=False) and m.get("push_token") == "push-test"
+           for m in sink()) == 1, "sent twice"
+assert not json.loads(panel("/data"))["late"]
+wait("sensors are back", lambda: int(state("sensor.honeypot_alerts_7d")["state"]) > 0, 60)
+
 call("POST", "/api/services/automation/trigger", {"entity_id": "automation.weekly"})
 wait("weekly summary is sent", sent("alerte(s) en 7 jours"))
+panel("/reset", b"", {"X-Honeypot": "1"})
+wait("the panel clears the counters", lambda: total() == 0)
 assert not sent("secret-word")(), "password leaked"
 open("/log/stop", "w").close()
 wait("stopping is noticed over MQTT", lambda: state("binary_sensor.honeypot_running")["state"] == "off")
 wait("silence is reported", sent("ne répond plus"))
+wait("the single automation reports it too", pushed("ne répond plus"))
 print("ALL OK")

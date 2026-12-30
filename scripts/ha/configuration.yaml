@@ -15,7 +15,8 @@ script:
       - action: rest_command.sink
         data:
           payload: {title: "{{ title }}", message: "{{ message }}", data: "{{ data | default({}) }}"}
-automation:
+automation ui: !include automations.yaml
+automation manual:
   - id: alert
     alias: alert
     use_blueprint:

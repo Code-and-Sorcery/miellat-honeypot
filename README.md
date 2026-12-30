@@ -1,30 +1,89 @@
-# Home Assistant Honeypot
+<h1 align="center">Home Assistant Honeypot</h1>
 
-[![CI](https://github.com/Code-and-Sorcery/home-assistant-honeypot/actions/workflows/ci.yaml/badge.svg)](https://github.com/Code-and-Sorcery/home-assistant-honeypot/actions/workflows/ci.yaml)
+<p align="center">
+  <b>Un piège à intrus pour votre réseau domestique, dans Home Assistant.</b><br>
+  De faux services que personne n'a de raison de toucher. Quelqu'un y touche ? Vous êtes prévenu.
+</p>
 
-Une app Home Assistant qui place de **faux services** (NAS, FTP, Telnet...) sur votre réseau
-domestique. Personne n'a de raison d'y toucher : une visite signale un appareil infecté ou un
-intrus, et vous recevez une notification.
+<p align="center">
+  <a href="https://github.com/Code-and-Sorcery/home-assistant-honeypot/actions/workflows/ci.yaml"><img alt="CI" src="https://github.com/Code-and-Sorcery/home-assistant-honeypot/actions/workflows/ci.yaml/badge.svg"></a>
+  <a href="LICENSE"><img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-blue"></a>
+  <img alt="Architectures : aarch64 et amd64" src="https://img.shields.io/badge/arch-aarch64%20%7C%20amd64-blue">
+</p>
 
-*A lightweight LAN honeypot app for Home Assistant, written in Rust. Alerts and settings are
-available in English; the documentation is in French.*
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/panneau-sombre.webp">
+    <img alt="Le panneau : dernière alerte, compteurs, alertes par jour, actions et dernières alertes" src="docs/images/panneau-clair.webp" width="820">
+  </picture>
+  <br><sub>Le panneau intégré, avec des données fictives.</sub>
+</p>
 
-- **Légère** : image d'environ 1 Mo, environ 1 Mo de mémoire.
+*A lightweight LAN honeypot app for Home Assistant, written in Rust. The panel, alerts and settings
+are available in English; the documentation is in French.*
+
+## Comment ça marche
+
+1. L'app ouvre de **faux services** sur votre réseau : NAS, FTP, Telnet, et neuf autres au choix.
+2. Un appareil infecté ou un intrus explore le réseau et **tombe dessus**.
+3. Vous recevez **une notification** avec l'adresse de l'appareil et ce qu'il a tenté.
+
+| Ce que voit l'intrus | Ce que vous voyez |
+|:---:|:---:|
+| <img alt="Fausse page de connexion d'un NAS" src="docs/images/leurre.webp" width="400"> | <img alt="Le panneau sur un téléphone" src="docs/images/telephone.webp" width="240"> |
+
+## Points forts
+
+- **Panneau intégré** : un interrupteur pour l'afficher dans le menu, aucun tableau de bord à créer.
+- **Simple à régler** : un guide en trois étapes, aucun ID à inventer ni fichier à modifier.
+- **Alertes utiles** : trois niveaux de gravité, événements similaires regroupés, détection des
+  balayages et des attaques répétées.
+- **Minuscule** : image d'environ 0,5 Mo, environ 1 Mo de mémoire. Un Home Assistant Green suffit largement.
 - **Peu de droits** : pas d'accès à l'API de Home Assistant, pas de root, pas de shell, profil AppArmor.
 - **Discrète avec vos données** : les mots de passe tapés ne sont jamais enregistrés ni envoyés.
-- **Rien ne sort de chez vous** : aucun service externe, aucune télémétrie.
+- **Rien ne sort de chez vous** : aucun service externe, aucune télémétrie. Seules les notifications
+  passent par l'app mobile de Home Assistant.
 
+> [!WARNING]
 > **N'exposez jamais ce honeypot sur Internet.** Aucune redirection de port sur votre box ou votre
 > routeur : il est fait pour surveiller l'intérieur de votre réseau.
 
 ## Installation
 
+Il faut une installation de Home Assistant avec des apps (Home Assistant OS), en version 2025.10 ou plus.
+
+**1. Ajoutez le dépôt**, puis installez **Honeypot** depuis la boutique d'apps.
+
 [![Ajouter le dépôt](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FCode-and-Sorcery%2Fhome-assistant-honeypot)
 
-Ou, dans la boutique d'apps de Home Assistant, menu **Dépôts**, ajoutez
-`https://github.com/Code-and-Sorcery/home-assistant-honeypot`, puis installez **Honeypot**.
+**2. Démarrez l'app** et activez **Afficher dans la barre latérale**. Le panneau est prêt.
 
-La suite (alertes, test, réglages) est dans la [documentation](honeypot/DOCS.md).
+**3. Suivez le guide du panneau** pour recevoir les alertes : importez l'automatisation, choisissez
+votre téléphone, envoyez un test. Il utilise MQTT ; sans MQTT, il propose une autre voie.
+
+<img alt="Le guide du panneau, en trois étapes" src="docs/images/guide.webp" width="620">
+
+<details>
+<summary>Le bouton ne fonctionne pas ?</summary>
+
+Dans la boutique d'apps de Home Assistant, menu **Dépôts**, ajoutez
+`https://github.com/Code-and-Sorcery/home-assistant-honeypot`.
+</details>
+
+## Les leurres
+
+| Actifs dès l'installation | Au choix |
+|---|---|
+| Page web de NAS, FTP, Telnet | SSH, SMB, RDP, VNC, MySQL, Redis, MQTT, imprimante, caméra RTSP |
+
+La page web peut aussi imiter une caméra ou une imprimante, ou être remplacée par la vôtre.
+
+## Ce qu'il ne fait pas
+
+- Il **détecte**, il ne bloque rien.
+- Il ne voit que ce qui touche ses leurres, pas le reste du réseau.
+
+Détails, réglages et limites : [documentation](honeypot/DOCS.md).
 
 ## Développement
 

@@ -126,6 +126,21 @@ async fn unreachable_or_broken_server() {
     assert!(post(&base, "x", "{}").await.is_err());
 }
 
+#[tokio::test]
+async fn webhooks_created_later_are_used() {
+    let (base, mut seen) = server(vec![OK, OK]).await;
+    let path = std::env::temp_dir().join("honeypot-none/s.json");
+    let hub = Arc::new(Hub::new(&Options::default(), path).unwrap());
+    let task = tokio::spawn(created(hub.clone(), base));
+    assert!(timeout(SECOND / 5, seen.recv()).await.is_err());
+    hub.create_webhooks().unwrap();
+    hub.test();
+    let [alert, life] = hub.webhooks().unwrap();
+    let both = [seen.recv().await.unwrap(), seen.recv().await.unwrap()].concat();
+    assert!(both.contains(&alert) && both.contains(&life), "{both}");
+    task.abort();
+}
+
 #[test]
 fn retries_slow_down_to_one_minute() {
     let waits: Vec<_> = std::iter::successors(Some(1), |w| Some(longer(*w)))

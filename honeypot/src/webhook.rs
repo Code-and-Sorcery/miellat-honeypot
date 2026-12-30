@@ -90,6 +90,18 @@ pub async fn deliver(hub: Arc<Hub>, base: String, id: String) {
     }
 }
 
+/// Webhooks created from the panel: starts as soon as they exist.
+pub async fn created(hub: Arc<Hub>, base: String) {
+    let [alert, life] = loop {
+        if let Some(ids) = hub.webhooks() {
+            break ids;
+        }
+        hub.queued.notified().await;
+    };
+    tokio::spawn(deliver(hub, base.clone(), alert));
+    tokio::spawn(heartbeat(base, life));
+}
+
 /// Regular sign of life: Home Assistant raises the alarm when it stops.
 pub async fn heartbeat(base: String, id: String) {
     let body = json!({"event_type": "heartbeat"}).to_string();

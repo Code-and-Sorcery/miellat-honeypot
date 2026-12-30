@@ -1,5 +1,5 @@
 name: Honeypot
-version: "0.3.0"
+version: "0.4.0"
 slug: honeypot
 description: Lightweight decoys that alert you when something explores your home network
 url: https://github.com/Code-and-Sorcery/home-assistant-honeypot
@@ -15,6 +15,9 @@ init: false
 apparmor: true
 services:
   - mqtt:want
+ingress: true
+panel_icon: mdi:shield-home
+panel_title: Honeypot
 map:
   - type: app_config
     read_only: true
@@ -35,18 +38,15 @@ ports:
 options:
   language: fr
   profile: nas
-  mqtt: true
   ignored_ips: []
-  cooldown_seconds: 300
-  test_on_start: false
 schema:
   language: list(fr|en)
   profile: list(nas|camera|printer)
   webhook_id: "match(^[A-Za-z0-9_-]*$)?"
   heartbeat_webhook_id: "match(^[A-Za-z0-9_-]*$)?"
   homeassistant_url: "match(^http://.+$)?"
-  mqtt: bool
+  mqtt: bool?
   ignored_ips:
     - str
-  cooldown_seconds: int(10,86400)
-  test_on_start: bool
+  cooldown_seconds: int(10,86400)?
+  test_on_start: bool?

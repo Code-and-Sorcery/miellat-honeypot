@@ -2,12 +2,13 @@
 
 use crate::event::{Event, Service};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::net::IpAddr;
 use std::path::Path;
 
 const HOURS: usize = 24 * 7;
 const MAX_KNOWN: usize = 256;
+const MAX_RECENT: usize = 20;
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -16,6 +17,12 @@ pub struct State {
     pub total: u64,
     pub services: BTreeMap<String, u64>,
     pub last: Option<Event>,
+    /// The Home Assistant automation has already answered.
+    pub linked: bool,
+    /// Alert and heartbeat webhook IDs created by the app, for homes without MQTT.
+    pub webhooks: Option<[String; 2]>,
+    /// Latest alerts for the panel, newest first.
+    recent: VecDeque<Event>,
     /// Alerts per hour over 7 days, indexed by hour modulo 168.
     hourly: Vec<u32>,
     hour: u64,
@@ -53,6 +60,8 @@ impl State {
             *self.services.entry(service.key().into()).or_default() += 1;
         }
         self.last = Some(event.clone());
+        self.recent.push_front(event.clone());
+        self.recent.truncate(MAX_RECENT);
     }
 
     pub fn last_hours(&mut self, unix: u64, hours: u64) -> u32 {
@@ -68,6 +77,24 @@ impl State {
         }
         self.known.push(ip);
         true
+    }
+
+    /// Forgets every alert, but keeps the setup and the known devices.
+    pub fn reset(&mut self) {
+        *self = State {
+            known: std::mem::take(&mut self.known),
+            linked: self.linked,
+            webhooks: self.webhooks.take(),
+            ..State::default()
+        };
+    }
+
+    /// What the panel shows on top of the summary. Hours go from oldest to newest.
+    pub fn details(&mut self, unix: u64) -> serde_json::Value {
+        self.advance(unix);
+        let next = (self.hour + 1) as usize % HOURS;
+        let hourly = [&self.hourly[next..], &self.hourly[..next]].concat();
+        serde_json::json!({"hourly": hourly, "hour": self.hour, "recent": self.recent})
     }
 
     /// What Home Assistant entities read.

@@ -50,6 +50,7 @@ impl Lab {
         let child = self
             .command(options, prefix)
             .env("SUPERVISOR_TOKEN", "x")
+            .env("HONEYPOT_PANEL_CLIENT", "127.0.0.1")
             .env("HONEYPOT_SUPERVISOR", "http://127.0.0.1:9")
             .spawn()
             .unwrap();
@@ -148,6 +149,12 @@ fn whole_program() {
     let alert = wait_for(&webhooks, "trap_path");
     assert!(alert.contains("127.0.0.1 → HTTP, /admin"));
 
+    let mut client = TcpStream::connect("127.0.0.1:8099").unwrap();
+    client.write_all(b"GET /data HTTP/1.1\r\n\r\n").unwrap();
+    let mut data = String::new();
+    client.read_to_string(&mut data).unwrap();
+    assert!(data.contains("trap_path"), "{data}");
+
     // A second copy cannot start, and says why.
     let error = lab.fails(&options);
     assert!(error.contains("fatal: http:"), "{error}");
@@ -173,6 +180,15 @@ fn whole_program() {
     assert!(log.contains("[Critical] 127.0.0.1"), "{log}");
 
     assert!(lab.fails("{").contains("fatal"));
+    let taken = TcpListener::bind("0.0.0.0:8099").unwrap();
+    assert!(lab.fails("{}").contains("panel:"));
+    drop(taken);
+    let mut command = lab.command("{}", "exec");
+    let output = command
+        .env("HONEYPOT_PANEL_CLIENT", "nope")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
     // Without its usual folders, and with too few file descriptors.
     let mut command = Command::new(env!("CARGO_BIN_EXE_honeypot"));
     let output = command.env_remove("HONEYPOT_OPTIONS").output().unwrap();

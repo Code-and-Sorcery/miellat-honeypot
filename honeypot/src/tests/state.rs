@@ -104,3 +104,45 @@ fn only_alerts_older_than_a_week_are_forgotten() {
     assert_eq!(s.last_hours(hour(100), 168), 4);
     assert_eq!(s.last_hours(hour(169), 168), 2);
 }
+
+#[test]
+fn details_go_from_oldest_to_newest() {
+    let mut s = State::default();
+    let hour = |n: u64| (500_000 + n) * 3600;
+    s.record(hour(0), &event());
+    s.record(hour(2), &event());
+    s.record(hour(2), &event());
+    let details = s.details(hour(3));
+    let hourly = details["hourly"].as_array().unwrap();
+    assert_eq!(hourly.len(), HOURS);
+    let last: Vec<_> = hourly[HOURS - 5..]
+        .iter()
+        .map(|n| n.as_u64().unwrap())
+        .collect();
+    assert_eq!(last, [0, 1, 0, 2, 0]);
+    assert_eq!(details["hour"], 500_003);
+}
+
+#[test]
+fn recent_alerts_are_bounded_and_newest_first() {
+    let mut s = State::default();
+    for n in 0..30 {
+        let mut e = event();
+        e.message = n.to_string();
+        s.record(1_800_000_000, &e);
+    }
+    let details = s.details(1_800_000_000);
+    let recent = details["recent"].as_array().unwrap();
+    assert_eq!(recent.len(), 20);
+    assert_eq!(recent[0]["message"], "29");
+}
+
+#[test]
+fn reset_keeps_known_devices() {
+    let mut s = State::default();
+    s.record(1_800_000_000, &event());
+    s.add_known("10.0.0.1".parse().unwrap());
+    s.reset();
+    assert_eq!((s.total, s.known.len(), s.last.is_none()), (0, 1, true));
+    assert_eq!(s.last_hours(1_800_000_000, 168), 0);
+}

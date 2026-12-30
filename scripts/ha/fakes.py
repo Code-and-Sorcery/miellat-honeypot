@@ -5,6 +5,7 @@ import http.server, json
 class Handler(http.server.BaseHTTPRequestHandler):
     def reply(self, body):
         self.send_response(200)
+        self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -16,7 +17,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         print("SINK " + body.decode(), flush=True)
-        self.reply(b"")
+        # What the push service of the mobile app answers.
+        self.reply(json.dumps({"rateLimits": {
+            "successful": 1, "errors": 0, "maximum": 500, "resetsAt": "2099-01-01T00:00:00Z"}}).encode())
 
     def log_message(self, *args):
         pass

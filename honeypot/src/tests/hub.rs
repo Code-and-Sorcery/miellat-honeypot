@@ -180,3 +180,101 @@ fn closing_one_connection_keeps_the_others_counted() {
     drop(first);
     assert_eq!(lock(&hub.connections)[&ip], 1);
 }
+
+#[test]
+fn panel_data() {
+    let options = Options {
+        language: Lang::Fr,
+        heartbeat_webhook_id: Some("b".into()),
+        ..Options::default()
+    };
+    let hub = Hub::new(&options, "/nonexistent/s.json".into()).unwrap();
+    hub.command(br#"{"action":"ignore","ip":"10.0.0.1","minutes":5}"#);
+    lock(&hub.muted).insert("10.0.0.2".parse().unwrap(), Instant::now());
+    let data = hub.panel();
+    assert_eq!(data["language"], "fr");
+    assert_eq!(data["muted"], serde_json::json!(["10.0.0.1"]));
+    assert_eq!(
+        (&data["webhook"], &data["heartbeat"], &data["mqtt"]),
+        (&false.into(), &true.into(), &false.into())
+    );
+    assert_eq!(hub_language(Lang::En), "en");
+}
+
+fn hub_language(language: Lang) -> String {
+    let options = Options {
+        language,
+        ..Options::default()
+    };
+    let hub = Hub::new(&options, "/nonexistent/s.json".into()).unwrap();
+    hub.panel()["language"].as_str().unwrap().into()
+}
+
+#[test]
+fn reset_is_not_available_over_mqtt() {
+    let hub = hub(&[]);
+    see(&hub, "192.168.1.1");
+    hub.command(br#"{"action":"reset"}"#);
+    assert_eq!(lock(&hub.state).total, 1);
+    hub.reset();
+    assert_eq!(lock(&hub.state).total, 0);
+}
+
+/// A hub connected to nothing, whose messages stay in the client's queue.
+fn online() -> (Arc<Hub>, rumqttc::EventLoop) {
+    let hub = hub(&[]);
+    let options = rumqttc::MqttOptions::new("test", "127.0.0.1", 1);
+    let (client, events) = AsyncClient::new(options, 64);
+    let _ = hub.mqtt.set(client);
+    hub.online.store(true, Relaxed);
+    (hub, events)
+}
+
+fn waiting(hub: &Hub) -> Vec<u64> {
+    lock(&hub.waiting).iter().map(|alert| alert.id).collect()
+}
+
+#[test]
+fn alerts_wait_for_the_automation() {
+    let (hub, _events) = online();
+    hub.test();
+    assert!(
+        waiting(&hub).is_empty(),
+        "no automation yet: nothing to wait for"
+    );
+    assert_eq!(hub.panel()["linked"], false);
+    hub.command(br#"{"action":"received","id":1}"#);
+    assert_eq!(hub.panel()["linked"], true);
+    hub.test();
+    hub.test();
+    assert_eq!(waiting(&hub), [2, 3]);
+    hub.command(br#"{"action":"received","id":2}"#);
+    assert_eq!(waiting(&hub), [3]);
+    assert_eq!(hub.panel()["late"], false);
+    lock(&hub.waiting)[0].since -= LATE;
+    assert_eq!(hub.panel()["late"], true);
+    hub.reset();
+    assert_eq!(hub.panel()["linked"], true, "the setup survives a reset");
+    (0..500).for_each(|_| hub.test());
+    assert_eq!(waiting(&hub).len(), MAX_QUEUE);
+}
+
+#[test]
+fn webhooks_are_created_once() {
+    let dir = std::env::temp_dir().join(format!("honeypot-ids-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("state.json");
+    let new = || Hub::new(&Options::default(), path.clone()).unwrap();
+    let hub = new();
+    hub.test();
+    assert!(hub.webhooks().is_none() && hub.next_queued().is_none());
+    hub.create_webhooks().unwrap();
+    let ids = hub.webhooks().unwrap();
+    assert!(ids[0].len() >= 32 && ids[1].len() >= 32 && ids[0][9..] != ids[1][14..]);
+    hub.create_webhooks().unwrap();
+    assert_eq!(hub.webhooks().unwrap(), ids);
+    assert_eq!(new().webhooks().unwrap(), ids, "kept after a restart");
+    hub.test();
+    assert!(hub.next_queued().is_some());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

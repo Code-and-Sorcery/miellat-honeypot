@@ -2,42 +2,51 @@
 
 ## Mise en route
 
-### 1. Recevoir les alertes
+### 1. Afficher le panneau
 
-1. Importez le blueprint **Alerte** (bouton ci-dessous) et créez une automatisation.
-2. Inventez un ID de webhook long et aléatoire (lettres, chiffres, `-`, `_`). Gardez-le secret.
-3. Copiez le même ID dans l'onglet **Configuration** de l'app, champ *ID du webhook d'alerte*.
-4. Pour un téléphone, *Action de notification* vaut `notify.mobile_app_` suivi du nom de l'appareil.
+Démarrez l'app puis, dans l'onglet **Info**, activez **Afficher dans la barre latérale**. *Honeypot*
+apparaît dans le menu. Seuls les administrateurs de Home Assistant voient ce panneau.
 
-[![Importer le blueprint Alerte](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FCode-and-Sorcery%2Fhome-assistant-honeypot%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhoneypot%2Falerte.yaml)
+Si l'app refuse de démarrer, un port est sans doute déjà pris : voir *Leurres* plus bas.
 
-### 2. Tester
+### 2. Recevoir les alertes
 
-1. Démarrez l'app. Si elle refuse de démarrer, un port est sans doute déjà pris : voir plus bas.
-2. Ouvrez `http://ADRESSE_DE_HOME_ASSISTANT` et tapez un **faux** identifiant.
-3. Vous devez recevoir deux alertes : la connexion, puis la tentative d'identification.
-4. Vérifiez que l'alerte montre bien l'adresse de l'appareil utilisé. Si elle indique une adresse
+Ouvrez le panneau et suivez le guide : importer l'automatisation, choisir votre téléphone, envoyer un
+test. Il disparaît quand tout fonctionne. Aucun ID à inventer, aucun nom technique à taper.
+
+Cette unique automatisation prévient aussi quand le honeypot s'arrête (un honeypot en panne ressemble
+à un réseau sain) et ajoute deux boutons aux notifications : *Ignorer 1 h* et *Appareil connu*. Une
+alerte levée pendant un redémarrage de Home Assistant est renvoyée ensuite.
+
+Il faut l'app **Mosquitto broker** et l'intégration **MQTT** ; le guide le signale si elles manquent.
+Pour prévenir un second téléphone, créez une seconde automatisation depuis le même blueprint.
+
+### 3. Vérifier avec un vrai appareil
+
+1. Ouvrez `http://ADRESSE_DE_HOME_ASSISTANT` et tapez un **faux** identifiant.
+2. Vous devez recevoir deux alertes : la connexion, puis la tentative d'identification.
+3. Vérifiez que l'alerte montre bien l'adresse de l'appareil utilisé. Si elle indique une adresse
    interne à Home Assistant (`172.30.x.x`), l'adresse réelle est masquée : ouvrez un ticket.
 
-Un ID de webhook erroné ne produit **aucune erreur** : Home Assistant répond pareil. D'où ce test.
+### Sans MQTT
 
-### 3. Être prévenu d'une panne (conseillé)
+Dans le guide, choisissez **Continuer sans MQTT**. L'app crée deux ID secrets, à copier dans deux
+automatisations : [Alerte](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FCode-and-Sorcery%2Fhome-assistant-honeypot%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhoneypot%2Falerte.yaml) et [Silence](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FCode-and-Sorcery%2Fhome-assistant-honeypot%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhoneypot%2Fsilence.yaml).
+Un ID erroné ne produit **aucune erreur** : envoyez toujours un test.
 
-Un honeypot en panne ressemble à un réseau sain. Le blueprint **Silence** prévient quand le signal
-de vie s'arrête. Utilisez un second ID, différent du premier.
+### Capteurs et résumé hebdomadaire (facultatif)
 
-[![Importer le blueprint Silence](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FCode-and-Sorcery%2Fhome-assistant-honeypot%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhoneypot%2Fsilence.yaml)
-
-### 4. Capteurs et boutons (facultatif)
-
-Installez l'app **Mosquitto broker** et l'intégration **MQTT**, puis redémarrez Honeypot. Un appareil
-*Honeypot* apparaît : compteurs sur 24 h et 7 jours, dernière alerte, bouton de test.
-
-MQTT ajoute aussi, en option dans le blueprint Alerte, deux boutons à la notification :
-*Ignorer 1 h* et *Appareil connu*. Le [tableau de bord](https://github.com/Code-and-Sorcery/home-assistant-honeypot/blob/main/dashboard/honeypot.yaml)
-et le blueprint **Résumé hebdomadaire** utilisent ces capteurs.
+Avec MQTT, un appareil *Honeypot* apparaît aussi dans Home Assistant : compteurs sur 24 h et 7 jours,
+dernière alerte, bouton de test. Un [tableau de bord](https://github.com/Code-and-Sorcery/home-assistant-honeypot/blob/main/dashboard/honeypot.yaml)
+à coller dans vos propres pages et le blueprint **Résumé hebdomadaire** utilisent ces capteurs.
 
 [![Importer le blueprint Résumé](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FCode-and-Sorcery%2Fhome-assistant-honeypot%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhoneypot%2Fresume.yaml)
+
+### Depuis une version antérieure à la 0.4
+
+Vos automatisations *Alerte* et *Silence* continuent de fonctionner. Pour passer à la nouvelle : videz
+les deux ID de webhook dans l'onglet **Configuration**, redémarrez l'app, supprimez les deux anciennes
+automatisations, puis suivez le guide du panneau.
 
 ## Leurres
 
@@ -67,6 +76,9 @@ Les événements similaires d'une même adresse sont regroupés pendant 5 minute
 plus forte déclenche toujours une nouvelle alerte.
 
 ## Réglages utiles
+
+Les réglages rares sont masqués : activez **Afficher les options de configuration facultatives
+inutilisées** dans l'onglet **Configuration**.
 
 - **Adresses ignorées** : pour un scanner réseau à vous, par exemple. Restez précis : tout ce qui est
   ignoré devient invisible.

@@ -31,5 +31,6 @@ profile honeypot flags=(attach_disconnected,mediate_deleted) {
   /etc/resolv.conf r,
   /etc/nsswitch.conf r,
   /dev/null rw,
+  /dev/urandom r,
   /proc/sys/vm/overcommit_memory r,
 }
