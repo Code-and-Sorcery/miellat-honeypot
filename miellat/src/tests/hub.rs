@@ -421,3 +421,189 @@ fn language_of_home_assistant() {
     hub.command(br#"{"action":"language","language":"fr"}"#, false);
     assert_eq!(hub.panel()["language"], "en", "the option wins");
 }
+
+#[test]
+fn the_fake_password_is_different_in_each_home_and_kept() {
+    let dir = std::env::temp_dir().join(format!("miellat-bait-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let new = |file| Hub::new(&Options::default(), dir.join(file)).unwrap();
+    let bait = new("a.json").bait("/.env").unwrap();
+    assert!(bait.len() >= 14, "{bait}");
+    assert_eq!(
+        new("a.json").bait("/.env").unwrap(),
+        bait,
+        "kept after a restart"
+    );
+    assert_ne!(new("b.json").bait("/.env").unwrap(), bait);
+    let hub = new("a.json");
+    assert!(!hub.panel().to_string().contains(&bait), "shown nowhere");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn only_watched_devices_are_slowed_down() {
+    let ip: IpAddr = "192.168.1.1".parse().unwrap();
+    let insist = |hub: &Hub| {
+        for _ in 0..20 {
+            hub.observe(ip, Service::Ftp, Kind::Connection, None, None);
+        }
+    };
+    let watching = hub(&[]);
+    insist(&watching);
+    assert_eq!(watching.slowness(ip), 5);
+    watching.command(br#"{"action":"pause","minutes":5}"#, false);
+    assert_eq!(watching.slowness(ip), 0);
+    watching.command(br#"{"action":"resume"}"#, false);
+    watching.command(br#"{"action":"known","ip":"192.168.1.1"}"#, false);
+    assert_eq!(watching.slowness(ip), 0);
+    let options = Options {
+        slow_down: false,
+        ..Options::default()
+    };
+    let off = Hub::new(&options, "/nonexistent/s.json".into()).unwrap();
+    insist(&off);
+    assert_eq!(off.slowness(ip), 0);
+}
+
+#[test]
+fn grouped_events_keep_the_threat_up() {
+    let hub = hub(&[]);
+    see(&hub, "192.168.1.1");
+    lock(&hub.state).touched = Some(0);
+    assert_eq!(hub.panel()["summary"]["threat"], "calm");
+    assert_eq!(see(&hub, "192.168.1.1"), 0, "grouped");
+    assert_eq!(hub.panel()["summary"]["threat"], "suspicious");
+}
+
+#[test]
+fn the_same_username_from_two_devices() {
+    let hub = hub(&[]);
+    let mut kinds = Vec::new();
+    for ip in ["192.168.1.1", "192.168.1.2"] {
+        let user = Some("bob".into());
+        hub.observe(
+            ip.parse().unwrap(),
+            Service::Ftp,
+            Kind::LoginAttempt,
+            user,
+            None,
+        );
+        kinds.extend(std::iter::from_fn(|| hub.next_queued()).map(|e| (e.kind, e.username)));
+    }
+    let bob = Some("bob".to_string());
+    let expected = [Kind::LoginAttempt, Kind::LoginAttempt, Kind::Spread];
+    assert_eq!(kinds, expected.map(|kind| (kind, bob.clone())));
+}
+
+#[test]
+fn traps_are_created_and_removed() {
+    let hub = hub(&[]);
+    let run = |name: &str, action: &str| {
+        let command: Command =
+            serde_json::from_value(json!({"action": action, "name": name})).unwrap();
+        hub.run(command, true)
+    };
+    run("Cloud", "trap").unwrap();
+    let trap = lock(&hub.state).traps["Cloud"].clone();
+    assert_eq!(hub.trap(&trap.token).as_deref(), Some("Cloud"));
+    assert_eq!(hub.stolen(&trap.password).as_deref(), Some("Cloud"));
+    assert_eq!(
+        hub.stolen(&hub.bait("/.env").unwrap()).as_deref(),
+        Some("/.env")
+    );
+    assert_eq!((hub.stolen(""), hub.trap("")), (None, None));
+    assert!(run("Cloud", "trap").is_err() && run(" ", "trap").is_err());
+    assert!(
+        !hub.summary().to_string().contains(&trap.password),
+        "not sent over MQTT"
+    );
+    run("Cloud", "untrap").unwrap();
+    let told = hub.next_queued().unwrap();
+    assert!(told.kind == Kind::Setting && told.message.contains("Cloud"));
+    assert!(run("Cloud", "untrap").is_err() && hub.trap(&trap.token).is_none());
+    for n in 0..MAX_TRAPS {
+        run(&n.to_string(), "trap").unwrap();
+    }
+    assert!(run("more", "trap").is_err());
+}
+
+#[test]
+fn alerts_reach_a_syslog_server() {
+    let server = UdpSocket::bind("127.0.0.1:0").unwrap();
+    server
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    let new = |address: &str| {
+        let options = Options {
+            syslog_server: Some(address.into()),
+            ..Options::default()
+        };
+        Hub::new(&options, "/nonexistent/s.json".into()).unwrap()
+    };
+    let hub = new(&server.local_addr().unwrap().to_string());
+    let receive = || {
+        let mut data = [0; 2048];
+        let size = server.recv(&mut data).unwrap();
+        String::from_utf8_lossy(&data[..size]).into_owned()
+    };
+    hub.test();
+    let line = receive();
+    assert!(
+        line.starts_with("<38>1 20") && line.contains(r#""event_type":"test""#),
+        "{line}"
+    );
+    let ip = "192.168.1.1".parse().unwrap();
+    for (kind, level) in [
+        (Kind::Connection, "<37>"),
+        (Kind::TrapPath, "<36>"),
+        (Kind::WebAttack, "<34>"),
+    ] {
+        hub.observe(ip, Service::Http, kind, None, None);
+        assert!(receive().starts_with(level));
+    }
+    assert!(new("127.0.0.1").syslog.is_some(), "usual port");
+    assert!(
+        new("not an address:x").syslog.is_none(),
+        "the app starts anyway"
+    );
+    assert!(new("").syslog.is_none());
+}
+
+#[test]
+fn alerts_of_a_device_make_one_incident() {
+    let hub = hub(&[]);
+    let raise = |ip: &str, kind| {
+        hub.observe(ip.parse().unwrap(), Service::Ftp, kind, None, None);
+        hub.next_queued().unwrap().incident.unwrap()
+    };
+    let first = raise("10.0.0.1", Kind::Connection);
+    assert_eq!(first.text, "1 alerts in 1 min: suspicious connection");
+    let second = raise("10.0.0.1", Kind::TrapPath);
+    assert_eq!((second.id, second.alerts), (first.id, 2));
+    assert!(
+        second
+            .text
+            .ends_with("suspicious connection, trap page requested")
+    );
+    assert_ne!(raise("10.0.0.2", Kind::Connection).id, first.id);
+    // Quiet for long enough: another incident starts.
+    let long_ago = Instant::now().checked_sub(INCIDENT).unwrap();
+    for current in lock(&hub.incidents).values_mut() {
+        current.last = long_ago;
+    }
+    hub.command(br#"{"action":"language","language":"fr"}"#, false);
+    let later = raise("10.0.0.1", Kind::WebAttack);
+    assert!(later.id > second.id && later.alerts == 1);
+    assert_eq!(later.text, "1 alertes en 1 min : attaque web");
+}
+
+#[test]
+fn nothing_is_kept_from_ignored_devices() {
+    let hub = hub(&["10.0.0.1"]);
+    let ip = |text: &str| text.parse().unwrap();
+    hub.keep(ip("10.0.0.1"), Service::Ftp, &["PWD".into()]);
+    hub.keep(ip("10.0.0.2"), Service::Ftp, &[]);
+    assert!(lock(&hub.state).sessions.is_empty());
+    hub.keep(ip("10.0.0.2"), Service::Ftp, &["PWD".into()]);
+    assert_eq!(lock(&hub.state).sessions.len(), 1);
+}

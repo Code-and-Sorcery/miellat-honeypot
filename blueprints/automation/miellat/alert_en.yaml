@@ -50,7 +50,7 @@ blueprint:
       selector:
         action:
     extra_minimum:
-      name: Minimum severity for the extra actions
+      name: Minimum severity pour les actions en plus
       default: high
       selector:
         select:
@@ -91,7 +91,7 @@ variables:
        if ip else '' }}
   title: "{{ data.title | default('Miellat') }}"
   message: >-
-    {{ data.message | default('') }}{{ ' (' ~ device ~ ')' if device else '' }}
+    {{ data.message | default('') }}{{ ' (' ~ device ~ ')' if device else '' }}{{ '\n' ~ data.advice if data.advice | default('', true) else '' }}
 
 conditions:
   - condition: template

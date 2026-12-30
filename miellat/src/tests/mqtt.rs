@@ -7,7 +7,7 @@ fn discovery_fits_in_one_packet() {
     assert!(text.len() < 30 * 1024, "{}", text.len());
     assert_eq!(
         discovery(Lang::En)["components"].as_object().unwrap().len(),
-        36
+        61
     );
 }
 
@@ -39,7 +39,7 @@ fn discovery_content() {
             ["payload_on", "payload_off", "payload_press"].map(|key| c[key].as_str())
         });
     let orders: Vec<_> = orders.flatten().filter(|o| o.starts_with('{')).collect();
-    assert_eq!(orders.len(), 2 * 13 + 3);
+    assert_eq!(orders.len(), 2 * 25 + 3);
     let hub = Hub::new(&Options::default(), "/nonexistent/s.json".into()).unwrap();
     assert!(orders.iter().all(|o| hub.understands(o)));
     assert_eq!(c["last_severity"]["options"][2], "critical");

@@ -1,109 +1,103 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Miellat</title><style>
-:root{color-scheme:light;--page:#f5f5f5;--card:#fff;--ink:#191919;--soft:#666;--line:#e2e2e2;--bar:#257de0;
---good:#0aac23;--warn:#fbb315;--serious:#f18a59;--critical:#dc3c3d}
-:root[data-theme=dark]{color-scheme:dark;--page:#111;--card:#191919;--ink:#efefef;--soft:#9c9c9c;--line:#333;--bar:#338ced}
-*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 Roboto,system-ui,sans-serif}
-main{max-width:1100px;margin:auto;padding:16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
-section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;min-width:0}
-.wide{grid-column:1/-1}h2{font-size:15px;font-weight:500;margin:0 0 16px}p{margin:0}.soft{color:var(--soft)}b{font-weight:500}
-svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.icon{--c:var(--bar);flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
-#status{--c:var(--good);display:flex;gap:18px;align-items:center;background:linear-gradient(100deg,color-mix(in srgb,var(--c) 14%,var(--card)),var(--card) 65%)}
-#status .icon{--c:inherit;width:56px;height:56px;border-radius:50%}#status svg{width:28px;height:28px}#status b{font-size:20px;line-height:1.3}
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}.tiles b{display:block;font-size:34px;line-height:1.15}
-#decoys li{display:grid;grid-template-columns:72px 1fr 48px;gap:12px;align-items:center;padding:5px 0}#decoys span:last-child{text-align:right}
-.track{height:8px;border-radius:4px;background:color-mix(in srgb,var(--ink) 8%,transparent)}.track i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--bar)}
-.graph{display:flex;flex-direction:column}#days{flex:1;position:relative;display:grid;grid-template-columns:repeat(7,1fr);min-height:190px;border-bottom:1px solid var(--line)}
-.day{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;border-radius:6px;outline-offset:-2px}
-.day i{display:block;width:24px;max-width:60%;background:var(--bar);border-radius:4px 4px 0 0}.day:hover i,.day:focus i{opacity:.8}
-#names{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:13px;margin-top:8px}#names small{display:block;font-size:12px;opacity:.85;white-space:nowrap}#names .today{color:var(--ink);font-weight:600}
-#tip{position:absolute;top:0;transform:translateX(-50%);background:var(--ink);color:var(--card);font-size:13px;padding:4px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
-ul{list-style:none;margin:0;padding:0}.rows li{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
-.rows li:first-child{border:0;padding-top:0}.rows li:last-child{padding-bottom:0}.grow{flex:1;min-width:0;overflow-wrap:anywhere}.grow p{font-size:14px}
-.rows .icon{width:36px;height:36px;border-radius:10px}.rows .icon svg{width:18px;height:18px}time,.right{color:var(--soft);font-size:14px;text-align:right}
-.head{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}#guide{border-color:color-mix(in srgb,var(--bar) 55%,var(--line))}#guide h2{font-size:18px;margin-bottom:4px}ol{list-style:none;margin:16px 0 0;padding:0}
-.step .icon{border-radius:50%;font-weight:500}.go{--c:var(--bar);flex:none;display:inline-block;min-height:0;padding:9px 16px;border-radius:10px;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 12%,var(--card));color:var(--ink);text-decoration:none;font-size:14px;text-align:center}
-.go:hover{background:color-mix(in srgb,var(--c) 22%,var(--card))}.code{display:flex;gap:8px;margin-top:8px}.code input{flex:1;min-width:0;font:13px ui-monospace,monospace;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--page);color:var(--ink)}
-.lead{margin:-10px 0 12px;font-size:14px}.bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;margin-bottom:4px;min-height:34px}.bar h2{margin:0;align-self:center}.bar+.lead{margin:0 0 14px}.bar+.rows{margin-top:10px}
-#form{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:20px;border-top:1px solid var(--line);background:linear-gradient(160deg,color-mix(in srgb,var(--bar) 9%,var(--card)),var(--card) 55%);animation:open .2s ease-out}@keyframes open{from{opacity:0}}
-#form p{margin:0;font-size:14px}#form p:empty{display:none}#form .label{display:block;font-size:13px;font-weight:600;color:var(--soft);margin-bottom:8px}#form .top{display:flex;align-items:center;gap:12px}#form .top b{flex:1;font-size:17px}
-.search{position:relative}.search svg{position:absolute;left:14px;top:13px;width:18px;height:18px;fill:none;stroke:var(--soft);stroke-width:1.800;stroke-linecap:round}.search input{width:100%;height:44px;padding:0 14px 0 42px;border-radius:12px;border:1px solid var(--line);background:var(--page);color:var(--ink);font:inherit;font-size:16px;outline:0}.search input:focus{border-color:var(--bar);box-shadow:0 0 0 3px color-mix(in srgb,var(--bar) 22%,transparent)}
-.pick{list-style:none;margin:12px 0 0;padding:2px 8px 2px 2px;display:grid;gap:8px;max-height:290px;overflow-y:auto;overscroll-behavior:contain;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}.pick button{display:flex;gap:12px;align-items:center;width:100%;height:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-align:left;transition:border-color .15s,background .15s}
-.pick:empty{display:none}.pick::-webkit-scrollbar{width:8px}.pick::-webkit-scrollbar-track{border-radius:9px;background:color-mix(in srgb,var(--ink) 7%,transparent)}.pick::-webkit-scrollbar-thumb{border-radius:9px;background:color-mix(in srgb,var(--ink) 32%,transparent)}.pick button:hover{border-color:var(--bar)}.pick button[aria-pressed=true]{border-color:var(--bar);background:color-mix(in srgb,var(--bar) 14%,var(--card));box-shadow:inset 0 0 0 1px var(--bar)}.pick .icon{width:34px;height:34px}.pick .grow{min-width:0}.pick b,.pick small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pick b{font-size:15px}.pick small{font-size:13px;color:var(--soft)}
-.pick .tick{width:20px;height:20px;border-radius:50%;border:1.500px solid var(--line);flex:none;display:grid;place-items:center}.pick .tick svg{width:12px;height:12px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;visibility:hidden}.pick [aria-pressed=true] .tick{background:var(--bar);border-color:var(--bar)}.pick [aria-pressed=true] svg{visibility:visible}
-.times{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:4px;gap:4px;border-radius:12px;border:1px solid var(--line);background:var(--page);max-width:100%}.times button{min-height:36px;padding:0 18px;border:0;border-radius:9px;background:none;color:var(--soft);white-space:nowrap}.times button:hover{color:var(--ink)}.times button[aria-pressed=true]{background:var(--strong);color:#fff;font-weight:600}
-main.full>section:not(#page){display:none}.all{margin-left:auto;display:flex}.all:empty{display:none}.all .go{padding:6px 4px;border:0;background:none;color:var(--bar);font-size:14px;font-weight:600}.all .go:hover{text-decoration:underline}.all .go::after{content:" ›"}#page .top{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:12px;min-height:66px;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line)}#page .top h2{margin:0;font-size:17px}#page .top .chip{font-size:13px}.back{display:grid;place-items:center;width:40px;height:40px;margin-left:-8px;padding:0;border:0;border-radius:50%;background:none;color:var(--ink)}.back:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}.back svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#page .rows li{padding:12px 20px}#page li:first-child{border-top:0}
-.end{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;padding-top:16px;border-top:1px solid var(--line)}.end p{flex:1 1 220px}.end div{display:flex;gap:8px}.go.main{background:var(--strong);border-color:var(--strong);color:#fff;font-weight:600}section,.go.main{--strong:color-mix(in srgb,var(--bar) 82%,#000)}
-.go:disabled{opacity:.45}
-.table{padding:0;overflow:clip}.title{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:66px;padding:12px 20px}.title h2{margin:0}
-.devices li{display:grid;grid-template-columns:minmax(0,1fr) 140px 210px 96px;gap:4px 16px;align-items:center;min-height:58px;padding:9px 20px;border-top:1px solid var(--line);font-size:14px}.devices .names{min-height:0;padding:7px 20px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--soft);background:color-mix(in srgb,var(--ink) 3%,transparent)}.devices li.soft{display:block;padding:18px 20px}
-.devices b{font-size:15px;overflow-wrap:anywhere}.devices .go{justify-self:end;padding:6px 0;border:0;background:none;color:var(--bar);font-size:14px;font-weight:600}.devices .go:hover{text-decoration:underline}.gauge{height:5px;margin-top:6px;border-radius:9px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}.gauge i{display:block;height:100%;min-width:5px;border-radius:9px;background:var(--warn)}
-.foot{display:flex;align-items:center;gap:14px;min-height:46px;padding:6px 20px;font-size:14px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--ink) 3%,transparent)}.pages{display:flex;align-items:center;gap:4px;min-height:58px;padding:10px 20px;font-size:14px;color:var(--soft);border-top:1px solid var(--line);background:color-mix(in srgb,var(--ink) 3%,transparent)}.pages .range{margin-right:auto}.pages .here{display:none}
-.pages button{display:grid;place-items:center;min-width:36px;height:36px;padding:0 6px;border:0;border-radius:9px;background:none;color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums}.pages button:hover:enabled{background:color-mix(in srgb,var(--ink) 9%,transparent)}.pages button[aria-current]{background:var(--strong);color:#fff;font-weight:600}.pages button:disabled{opacity:.3}.pages .gap{min-width:24px;text-align:center}.pages svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-@media(max-width:640px){.devices .names{display:none}.devices li{grid-template-columns:minmax(0,1fr) auto auto;gap:0 16px;padding:12px 16px}.devices b{grid-area:1/1/2/3}.devices .ip{grid-area:2/1}.devices .left{display:contents;color:var(--soft)}.devices .left span{grid-area:2/2;color:var(--soft);text-align:right}.devices .gauge{grid-area:3/1/4/3}.devices .go{grid-area:1/3/4/4}.title,.foot,#page .top,#page .rows li,.pages{padding-left:16px;padding-right:16px}.pages{display:grid;grid-template-columns:52px 1fr 52px;gap:0 12px;text-align:center}.pages .number,.pages .gap{display:none}.pages .range{grid-area:2/2;margin:0;font-size:13px}.pages .here{display:block;grid-area:1/2;color:var(--ink);font-weight:500}.pages .step{grid-row:1/3;height:44px;border:1px solid var(--line);background:var(--card)}}
-.small{padding:5px 12px;border-radius:99px;font-size:13px}.choice{display:flex;gap:6px;align-items:center}li:has(.open) time{display:none}.quiet{border-color:var(--line);background:none}.chip{--c:var(--soft);padding:1px 9px;border-radius:99px;font-size:12px;background:color-mix(in srgb,var(--c) 22%,transparent)}
-.actions{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
-button{font:inherit;cursor:pointer}.actions button{--c:var(--bar);position:relative;overflow:hidden;display:flex;gap:14px;align-items:center;min-height:88px;padding:16px;text-align:left;font:inherit;color:var(--ink);
-background:color-mix(in srgb,var(--c) 5%,var(--card));border:1px solid var(--line);border-radius:14px;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
-.actions button.danger{--c:var(--critical)}.actions button .icon{--c:inherit}.actions button b,.actions button small{display:block}.actions button small{font-size:13px;line-height:1.35;color:var(--soft);margin-top:2px}
-.actions button:hover:enabled{border-color:var(--c);background:color-mix(in srgb,var(--c) 11%,var(--card))}.actions button:active:enabled{transform:scale(.985)}
-button:focus-visible{outline:2px solid var(--c);outline-offset:2px}button:disabled{cursor:default}button:disabled:not(.done) .icon,button:disabled:not(.done) b{opacity:.45}
-.actions button.sure{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,var(--card))}.actions button.done{--c:var(--good);border-color:var(--c)}.actions button.failed{--c:var(--critical);border-color:var(--c)}
-.actions button.sure::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--c);transform-origin:left;animation:left 4s linear forwards}@keyframes left{to{transform:scaleX(0)}}
-@media(max-width:480px){main{padding:12px;gap:12px}section{padding:16px}.alerts li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 12px;align-items:start}.rows .step{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:start}.step>.go{grid-column:2;justify-self:start}.alerts li.soft{display:block}.alerts .icon{grid-row:1/3}.alerts time{grid-column:2;text-align:left;font-size:13px}.alerts .grow{grid-column:2/4}.alerts time{align-self:center}.alerts .choice{grid-column:3}.alerts .choice.open{grid-column:2/4;margin-top:4px}}
-@media(max-width:480px){#form{padding:16px}.times{display:grid;grid-auto-columns:auto}.times button{padding:0 2px;font-size:14px}.end div{width:100%}.end .go{flex:1}}@media(prefers-reduced-motion:reduce){#form{animation:none}*{transition:none!important}.actions button.sure::after{animation:none}}[hidden]{display:none!important}
-</style></head><body><main>
-<section class="wide" id="status" role="status"><span class="icon" id="sign"></span><div class="grow"><b id="headline"></b><p class="soft" id="detail"></p></div></section>
-<section class="wide" id="guide" hidden><h2 data-t="guide"></h2><p class="soft" id="intro"></p><ol id="steps" class="rows"></ol></section>
-<section><h2 data-t="alerts"></h2><div class="tiles"><div><b id="h24"></b><span class="soft" data-t="h24"></span></div>
-<div><b id="d7"></b><span class="soft" data-t="d7"></span></div><div><b id="total"></b><span class="soft" data-t="total"></span></div></div>
-<h2 data-t="decoys"></h2><ul id="decoys"></ul></section>
-<section class="graph"><h2 data-t="perDay"></h2><div id="days"><div id="tip" hidden></div></div><div id="names" class="soft"></div></section>
-<section class="wide"><h2 data-t="actions"></h2><div class="actions">
-<button data-name="test" data-icon="bell" data-post="command" data-body='{"action":"test"}'></button>
-<button id="pause" data-name="pause" data-icon="mute" data-post="command"></button>
-<button data-name="reset" data-icon="bin" data-post="reset" class="danger"></button></div><p id="said" role="status" style="position:absolute;clip-path:inset(50%)"></p></section>
-<section class="wide"><div class="bar"><h2 data-t="recent"></h2><div id="allRecent" class="all"></div></div><ul id="recent" class="rows alerts"></ul></section>
-<section class="wide table"><div class="title"><h2 data-t="ignored"></h2><div id="add"></div></div><div id="form" hidden></div><ul id="ignored" class="devices"></ul><div id="foot" class="foot"><span id="count" class="soft"></span><div id="allIgnored" class="all"></div></div></section>
-<section class="wide"><h2 data-t="setup"></h2><ul id="setup" class="rows"></ul></section>
-<section class="wide table" id="page" hidden></section>
-</main><script>
+:root{color-scheme:light;--tone:60%;--page:#f5f5f5;--card:#fff;--ink:#191919;--soft:#666;--line:#e2e2e2;--bar:#1f74d1;
+--good:#0a9a20;--warn:#d99200;--serious:#e06f35;--critical:#d63031}
+:root[data-theme=dark]{color-scheme:dark;--tone:80%;--page:#111;--card:#1b1b1c;--ink:#efefef;--soft:#a0a0a3;--line:#323235;--bar:#4a9cf0;--good:#2fbf55;--warn:#fbb315;--serious:#f18a59;--critical:#f05b5c}
+*{box-sizing:border-box}body{--firm:color-mix(in srgb,var(--soft) 70%,var(--ink));--alarm:color-mix(in srgb,var(--critical) 72%,#000);--strong:color-mix(in srgb,var(--bar) 72%,#000);--up:color-mix(in srgb,var(--ink) 5%,var(--card));margin:0;background:var(--page);color:var(--ink);font:15px/1.45 Roboto,system-ui,sans-serif}
+#tabs,main{max-width:1060px;margin:auto}main{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:18px 20px 32px}.view{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0;padding:0;list-style:none}h1{font-size:26px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}h2{font-size:17px;font-weight:600}h3,b{font-size:15px;font-weight:600;overflow-wrap:anywhere}.soft{color:var(--soft)}small,.s{font-size:14px}
+svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon{--c:var(--bar);flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 17%,transparent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;min-width:0}.line{display:flex;align-items:center;gap:14px}.wrap{flex-wrap:wrap;gap:10px}.grow{flex:1;min-width:0;overflow-wrap:anywhere}.mt{margin-top:16px}.mb{margin-bottom:10px}
+button{font:inherit;color:inherit;cursor:pointer}button:disabled{cursor:default}:focus-visible{outline:2px solid var(--bar);outline-offset:2px}
+.go{--c:var(--bar);flex:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 16px;border-radius:99px;border:0;background:color-mix(in srgb,var(--c) 15%,transparent);color:color-mix(in srgb,var(--c) var(--tone),var(--ink));text-decoration:none;font-size:14px;font-weight:600;line-height:1.3;text-align:center;transition:background .15s}
+.go:has(svg){padding-left:13px}.go svg{flex:none;width:17px;height:17px}.go:hover:enabled,a.go:hover{background:color-mix(in srgb,var(--c) 25%,transparent)}.go:disabled{opacity:.55}.go.main{background:var(--strong);color:#fff}.go.main:hover:enabled{background:var(--bar)}.go.warn{--c:var(--warn)}.go.plain{--c:var(--soft)}.go.danger{--c:var(--critical)}.go.sure,.go.sure:hover:enabled{transition:none;background:var(--alarm);color:#fff}.add .go{width:100%;min-height:44px;border-radius:12px}
+.chip{--c:var(--soft);flex:none;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:500;background:color-mix(in srgb,var(--c) 26%,transparent);white-space:nowrap}
+#tabs{display:flex;gap:4px;padding:14px 20px 0}#tabs button{display:flex;align-items:center;gap:8px;padding:12px 16px;border:0;border-bottom:2px solid transparent;background:none;color:var(--soft);font-weight:500}#tabs button:hover{color:var(--ink)}#tabs [aria-current]{color:var(--ink);border-color:var(--bar)}
+#tabs i{font:700 12px/18px Roboto,system-ui,sans-serif;min-width:18px;padding:0 5px;border-radius:9px;background:var(--alarm);color:#fff;text-align:center}#tabs svg{width:19px;height:19px}#rule{max-width:1020px;margin:0 auto;border-top:1px solid var(--line)}
+#banner{--c:var(--good);display:flex;flex-wrap:wrap;align-items:center;gap:20px;padding:24px;background:color-mix(in srgb,var(--c) 11%,var(--card));border-color:color-mix(in srgb,var(--c) 38%,var(--line))}#banner .icon{--c:inherit;width:60px;height:60px;border-radius:50%}#banner .icon svg{width:30px;height:30px}#banner .grow{flex-basis:240px}#banner p{margin-top:2px;color:var(--firm)}
+.two{display:grid;gap:18px;grid-template-columns:1.35fr 1fr}.half{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:start}#left{display:flex;flex-direction:column}
+.fold{padding:0;overflow:hidden;display:flex;flex-direction:column}.fold button{flex:1;display:flex;align-items:center;gap:14px;padding:16px 20px;border:0;border-top:1px solid var(--line);background:none;text-align:left}.fold button:first-child{border:0}.fold button:hover,.side li button:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}.fold button>svg{color:var(--soft)}.fold :focus-visible,.side :focus-visible{outline-offset:-2px}
+.fold h3,.side h3{font-size:15px}
+.steps{margin-top:14px}.steps li{--c:var(--warn);display:grid;grid-template-columns:auto 14px 1fr;gap:12px;padding-bottom:12px;position:relative;font-size:14px;overflow-wrap:anywhere}.steps li:last-child{padding-bottom:0}.steps time{color:var(--soft);font-variant-numeric:tabular-nums}.steps i{position:relative;width:10px;height:10px;margin:5px 2px;border-radius:50%;background:var(--c)}.steps li:not(:last-child) i::after{content:"";position:absolute;left:4px;top:12px;width:2px;height:calc(100% + 40px);background:var(--line)}.steps li{overflow:hidden}.steps .more{display:block;color:var(--soft)}
+.todo{margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--up)}.todo p{font-size:14px;color:var(--firm);margin-top:2px}
+#days{flex:1;position:relative;display:grid;grid-template-columns:repeat(7,1fr);min-height:220px;margin-top:12px;text-align:center;font-size:13px;color:var(--soft)}#days>div:not(#tip){display:flex;flex-direction:column;align-items:center;border-radius:6px}#days b{color:var(--ink);font-weight:500}#days em{min-height:0}#days i{width:30px;min-height:2px;margin-top:4px;border-radius:5px 5px 0 0;background:var(--bar)}#days span{align-self:stretch;border-top:1px solid var(--line);padding-top:8px;white-space:nowrap}#days .today{color:var(--ink);font-weight:600}#days div:hover>i{opacity:.8}
+#tip{position:absolute;top:0;transform:translateX(-50%);padding:4px 8px;border-radius:6px;background:var(--ink);color:var(--card);font-size:13px;white-space:nowrap;pointer-events:none}
+.pane{display:grid;grid-template-columns:330px minmax(0,1fr);padding:0;overflow:clip;min-height:430px}.side{display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--line)}.side ul{max-height:640px;overflow-y:auto;overscroll-behavior:contain}.side li button{display:flex;align-items:center;gap:12px;width:100%;padding:13px 16px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left}.side li button[aria-current]{background:color-mix(in srgb,var(--bar) 14%,var(--card))}.side .label{padding:14px 16px 8px;font-size:13px;color:var(--soft);border-bottom:1px solid var(--line)}.side .none{padding:18px 16px;color:var(--soft);font-size:14px}.side .add{padding:14px 16px}.side .search{margin:14px 16px}.side .search:not([hidden])+ul{border-top:1px solid var(--line)}.side p{font-size:14px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.side time{font-size:13px;color:var(--soft);white-space:nowrap}
+.side [aria-current] p,.side [aria-current] time{color:var(--firm)}.gauge{height:6px;margin-top:6px;border-radius:3px;background:var(--line);overflow:hidden}.gauge i{display:block;height:100%;min-width:6px;border-radius:3px;background:var(--c)}
+.det{min-width:0;padding:22px}.det>.back{display:none}.det h1{font-size:22px}.det>.wrap>.grow{flex-basis:220px}.det h2{margin-top:22px}.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-top:18px}.facts dt{font-size:14px;color:var(--soft)}.facts dd{font-weight:500;overflow-wrap:anywhere}
+details{margin-top:10px;font-size:14px}summary{width:fit-content;cursor:pointer;color:color-mix(in srgb,var(--bar) var(--tone),var(--ink))}pre{margin:8px 0 0;padding:12px 14px;border-radius:10px;background:var(--page);font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.search{position:relative}.search svg{position:absolute;left:13px;top:12px;width:18px;height:18px;color:var(--soft)}.search input,.field,.code input{width:100%;height:42px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--page);color:var(--ink);font:inherit;font-size:16px}.search input{padding-left:40px}
+.code{display:flex;margin-top:6px}.code .go{min-height:46px;border-radius:0 12px 12px 0}.code input{flex:1;min-width:0;height:46px;border-right:0;border-radius:12px 0 0 12px;font:13px ui-monospace,monospace}
+.filter{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:10px}.filter .search{flex:0 1 300px}
+.times{display:flex;flex-wrap:wrap;gap:8px}.times svg{width:16px;height:16px}.times button{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 15px;border:1px solid var(--line);border-radius:99px;background:none;color:var(--soft);font-size:14px}.times button[aria-pressed=true]{border-color:var(--bar);background:color-mix(in srgb,var(--bar) 16%,var(--card));color:var(--ink);font-weight:600}
+#incidents>li{border-top:1px solid var(--line)}#incidents>li:first-child{border:0}#incidents .none{padding:18px 0;color:var(--soft)}#incidents .open-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto 20px;align-items:center;gap:0 14px;width:100%;padding:13px 0;border:0;background:none;text-align:left}#incidents .open-row p{font-size:14px;color:var(--soft)}#incidents time{font-size:14px;color:var(--soft);white-space:nowrap}#incidents .open-row>svg{transition:transform .15s}#incidents [aria-expanded=true]>svg{transform:rotate(180deg)}#incidents .open-row .line{gap:4px 10px;flex-wrap:wrap}.inside{padding:0 0 18px 52px}.inside .steps{margin-top:4px}
+.under{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;font-size:14px;color:var(--soft)}.under a{color:color-mix(in srgb,var(--bar) var(--tone),var(--ink));font-weight:600}
+.pages{display:flex;align-items:center;gap:4px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--soft)}.pages .range{margin-right:auto}.pages .here{display:none}.pages button{display:grid;place-items:center;min-width:36px;height:36px;padding:0 6px;border:0;border-radius:9px;background:none;font-variant-numeric:tabular-nums}.pages button:hover:enabled{background:color-mix(in srgb,var(--ink) 9%,transparent)}.pages button[aria-current]{background:var(--strong);color:#fff;font-weight:600}.pages button:disabled{opacity:.3}.pages .gap{min-width:24px;text-align:center}
+.rows>li{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}.rows>li:first-child{border:0}.rows{margin-top:6px}.rows .grow p{font-size:14px}.right{font-size:14px;color:var(--soft);text-align:right}#steps{margin-top:18px}#steps>li{position:relative;align-items:flex-start;padding:0 0 26px;border:0}#steps>li:last-child{padding-bottom:4px}#steps:not(.or)>li:not(:last-child)::before{content:"";position:absolute;left:14px;top:36px;bottom:6px;width:2px;background:var(--line)}#steps .grow{padding-top:3px}#steps .grow>.go,#steps .code{margin-top:12px}#steps .code{max-width:620px}.step .icon svg{width:16px;height:16px}.step .icon{width:30px;height:30px;border:1.5px solid color-mix(in srgb,var(--ink) 28%,transparent);border-radius:50%;background:none;color:var(--firm);font-size:14px;font-weight:600}
+#decoys.many{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:0 28px}#decoys.many>li{border-top:0;border-bottom:1px solid var(--line)}#moreDecoys{margin-top:14px}.switch{flex:none;position:relative;width:44px;height:26px;padding:0;border:0;border-radius:13px;background:color-mix(in srgb,var(--ink) 30%,var(--card));transition:background .15s}.switch::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}.switch[aria-checked=true]{background:var(--strong)}.switch[aria-checked=true]::after{transform:translateX(18px)}
+form,.form{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}form .label,.form .label{display:block;margin-bottom:8px;font-size:14px;font-weight:600}form p:empty{display:none}.end{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px 16px;align-items:center}.end p{flex:1 1 220px;font-size:14px}.end div{display:flex;gap:8px}
+.pick{display:grid;gap:8px;max-height:318px;margin-top:12px;padding:2px 8px 2px 2px;overflow-y:auto;overscroll-behavior:contain;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}.pick:empty{display:none}.pick button{display:flex;gap:12px;align-items:center;width:100%;height:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);text-align:left}.pick button:hover{border-color:var(--bar)}.pick button[aria-pressed=true]{border-color:var(--bar);background:color-mix(in srgb,var(--bar) 14%,var(--card))}.pick b,.pick small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pick small{font-size:13px;color:var(--soft)}.pick [aria-pressed=true] small{color:var(--firm)}.pick .tick{flex:none;color:var(--bar);visibility:hidden}.pick [aria-pressed=true] .tick{visibility:visible}
+.pick,.side ul{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ink) 32%,transparent) transparent}
+.qr{width:170px;height:170px;margin:14px 0 10px;border:1px solid var(--line);fill:#000;stroke:none;background:#fff;border-radius:10px}.back{align-items:center;gap:8px;margin:0 0 14px -6px;padding:6px;border:0;background:none;color:var(--bar);font-weight:600}
+#said{position:absolute;clip-path:inset(50%)}.phone{display:none}[hidden]{display:none!important}
+@media(max-width:760px){body{padding-bottom:78px}main{padding:12px}.phone{display:block;margin-top:6px;white-space:normal!important}.side .add{position:sticky;bottom:62px;background:var(--card);border-radius:0 0 16px 16px}main,.view,.two{gap:12px}.two{grid-template-columns:minmax(0,1fr)}.card{padding:16px}.fold,.pane{padding:0}h1{font-size:21px}#rule{display:none}
+#tabs{position:fixed;inset:auto 0 0;z-index:2;max-width:none;gap:0;padding:6px 4px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}#tabs button{position:relative;flex:1;flex-direction:column;gap:2px;min-width:0;padding:6px 0;border:0;font-size:12px}#tabs [aria-current]{color:var(--bar)}#tabs i{position:absolute;top:0;left:calc(50% + 4px)}
+#banner{align-items:flex-start;gap:14px;padding:16px}#banner .icon{width:46px;height:46px}#banner .grow{flex-basis:200px}#act{flex:1 0 100%}#act .go{width:100%}
+#days{font-size:11px;margin-inline:-6px;min-height:200px}#days i{width:22px}.pane{grid-template-columns:minmax(0,1fr);min-height:0}.side{border:0}.side ul{max-height:none}.det{padding:16px}.det>.wrap>.grow{flex-basis:150px}.pane:not(.opened) .det{display:none}.pane.opened .side{display:none}.det>.back{display:inline-flex}
+.filter .search{flex:1 0 100%}.times{gap:6px}.times button{padding:0 11px;font-size:13px}.side li button[aria-current]{background:none}#incidents .open-row>.icon{align-self:start}#incidents .open-row p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}#incidents .open-row{grid-template-columns:auto minmax(0,1fr) 20px}#incidents .open-row time{grid-column:2;font-size:13px}#incidents .open-row>.icon{grid-row:1/3}#incidents .open-row>svg{grid-column:3;grid-row:1/3}.inside{padding-left:0}.steps li{gap:10px}
+.pages{display:grid;grid-template-columns:52px 1fr 52px;gap:0 12px;text-align:center}.pages .number,.pages .gap{display:none}.pages .range{grid-area:2/2;margin:0;font-size:13px}.pages .here{display:block;grid-area:1/2;color:var(--ink);font-weight:500}.pages .step{grid-row:1/3;height:44px;border:1px solid var(--line)}.end div{width:100%}.end .go{flex:1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<nav id="tabs"></nav><div id="rule"></div><main>
+<section class="card" id="banner"><span class="icon" id="sign"></span><div class="grow" role="status"><h1 id="headline"></h1><p class="soft" id="detail"></p></div><div id="act"></div></section>
+<div class="view" data-tab="home">
+<section class="card" id="guide" hidden><h2 data-t="guide"></h2><p class="soft" id="intro"></p><ol id="steps" class="rows"></ol></section>
+<div class="two"><section class="card" id="left"></section><section class="card fold" id="sum"></section></div></div>
+<div class="view" data-tab="alerts" hidden><section class="card"><div class="filter" id="filter"></div><ul id="incidents"></ul><nav id="pages" class="pages"></nav></section><p class="under"><span id="kept"></span><span id="files"></span></p></div>
+<div class="view" data-tab="devices" hidden><section class="card pane" id="devicePane"><div class="side"><div class="search" id="find"></div><ul id="deviceList"></ul><div class="add" id="addDevice"></div></div><div class="det" id="device"></div></section></div>
+<div class="view" data-tab="traps" hidden><section class="card pane" id="trapPane"><div class="side"><ul id="trapList"></ul><div class="add" id="addTrap"></div></div><div class="det" id="trap"></div></section></div>
+<div class="view" data-tab="settings" hidden><div class="two half"><section class="card"><h2 data-t="health"></h2><ul id="setup" class="rows"></ul><h2 class="mt" data-t="actions"></h2><div id="actions" class="line wrap mt"></div></section>
+<section class="card"><h2 data-t="decoys"></h2><p class="soft s" data-t="decoysHelp"></p><ul id="decoys" class="rows"></ul><div id="moreDecoys"></div></section></div></div>
+<p id="said" role="status"></p></main>
+<script>
 "use strict";
 const TEXT={
-en:{today:"Today",range:"%a–%b of %c",page:"Page %s",showAll:"Show all (%s)",back:"Back",pageOf:"Page %a of %b",previous:"Previous page",next:"Next page",pause:"Pause alerts for 1 h",pauseHelp:"While you test something, for example",resume:"Resume alerts",resumeHelp:"The honeypot watches again right away",paused:"Alerts paused",turnedOff:"Off",ignored:"Ignored devices",nobody:"None: every device raises alerts.",always:"Always",left:"%s left",min:"%s min",inOptions:"App configuration",watch:"Alert again",add:"+ Add",name:"Device",address:"IP address",remaining:"Time left",one:"1 device",many:"%s devices",addTitle:"Ignore a device",device:"Which device?",chooseOne:"Choose a device.",sum:"No alerts for %d %t.",hourSum:"for 1 h",daySum:"for 24 h",weekSum:"for 7 days",foreverSum:"for good",typed:"Address typed",search:"Name or IP address",seen:"Seen in an alert",noDevice:"No device with this name. You can type its IP address.",noNames:"Home Assistant does not know your devices' names: type the IP address.",time:"For how long?",day:"24 h",week:"7 days",foreverHelp:"The address is remembered, not the device: give it a fixed address in your router.",ignore:"Ignore",hour:"1 h",forever:"Always",cancel:"Cancel",already:"Ignored",wrong:"This is not a valid IP address.",guide:"Get alerts on your phone",guideText:"Three steps, about one minute.",lateText:"Home Assistant no longer answers to alerts: check that the Miellat automation still exists and is turned on.",
+en:{svc_printer:"Printer",svc_custom1:"Custom 1",svc_custom2:"Custom 2",noneSpotted:"None spotted, none ignored",byOptions:"set in the app configuration",toCheck:"Needs checking",tampered:"The history was changed by someone else.",deaf:"Home Assistant no longer answers to alerts.",seeSettings:"Open settings",decoys:"Decoys",files:"Ready to drop",typedTitle:"What it typed",masked:"Address internal to Home Assistant: the real address may be hidden.",add:"Ignore a device",calm:"All quiet",whatToDo:"What to do",tab_home:"Home",tab_alerts:"Alerts",tab_devices:"Devices",tab_traps:"Traps",tab_settings:"Settings",menu:"Sections",attack:"Attack in progress",suspicious:"Suspicious activity",sheet:"View device",happened:"What happened",week7:"Last 7 days",in7:"%s in 7 days",critical1:"%s critical",criticalN:"%s critical",noCritical:"none critical",spotted1:"%s spotted",spottedN:"%s spotted",ignored1:"%s ignored",ignoredN:"%s ignored",sown1:"%s sown",sownN:"%s sown",used1:"%s used",usedN:"%s used",neverUsed:"Never used",usedOn:"Used on %s",createdOn:"Created on %s",allGood:"Everything works",allAnswer:"All decoys answer.",none7:"None in 7 days",check:"To check: %s",since:"No alert since %s.",now:"just now",onDay:"on %s",earlier1:"%s earlier step",earlier:"%s earlier steps",story:"%n steps in %m min: ",step1:"%s step",stepN:"%s steps",alert1:"%s alert",alertN:"%s alerts",noAlert:"No alert",incident1:"%s incident",incidentN:"%s incidents",total1:"%s alert in total",totalN:"%s alerts in total",level_all:"All",level_critical:"Critical",level_high:"High",level_low:"Low",noMatch:"No device matches.",noDevicesHelp:"Those that try will appear here, with everything they did.",hushed:"This device raises no alert.",newTrap:"Create a trap",firstTrap:"Sow your first trap",file_txt:"Text file",file_url:"Shortcut",file_html:"Web page",health:"Health",decoysHelp:"A decoy only gets visits if its port is open in the app configuration.",everyDecoy:"Show all %s decoys",fewer:"Show fewer",
+say:{connection:"Connects to the %s decoy",login_attempt:"Tries to log in to %s",trap_path:"Requests a trap page",brute_force:"Insists again and again on %s",spread:"Takes part in an attack from several devices",port_scan:"Looks for open ports",bait_login:"Uses a trap password on %s",tool:"Uses an attack tool",web_attack:"Attempts a web attack",slow_scan:"Explores the decoys discreetly",trap_link:"Opens a trap link",intrusion:"Believes they are inside %s",malware:"Tries to install a program"},intrusion:"Intruder inside a decoy",malware:"Installation attempted",devices:"Devices spotted",noDevices:"No device has touched the decoys.",riskOf:"Risk %s/100",open:"View",firstSeen:"First seen",lastSeen:"Last seen",count:"Alerts",touched:"Decoys touched",names:"Usernames tried",software:"Software",typedHelp:"Passwords are never kept.",qr:"QR code",qrHelp:"Print it with a label such as “Network admin”.",decoyFile:"Network passwords",trap_link:"Trap link opened",fault:"Decoy out of order",traps:"Traps",trapsHelp:"Leave a link or a password in a note, an email or a shared folder. Whoever uses it is reported, along with the name of the trap.",noTrap:"No trap yet.",trapName:"Where will you leave it?",trapExample:"Example: note on the NAS",create:"Create",remove:"Remove",trapLink:"Link",trapPassword:"Password for the user “backup”",trapPort:"The link only works if the web decoy uses port 80.",searchAlerts:"Device, username, decoy…",all:"All",export:"Export:",nothing:"No alert matches.",decoysRow:"Decoys",journal:"History",intact:"Intact",altered:"Changed by someone else",decoysOn:"All answer",broken:"Out of order: %s",bait_login:"Trap password used",tool:"Attack tool recognized",web_attack:"Web attack",slow_scan:"Discreet exploration",spread:"Attack from several devices",with:", tool: %s",today:"Today",range:"%a–%b of %c",page:"Page %s",back:"Back",pageOf:"Page %a of %b",previous:"Previous page",next:"Next page",pause:"Pause alerts for 1 h",resume:"Resume alerts",paused:"Alerts paused",turnedOff:"Off",ignored:"Ignored devices",always:"Always",left:"%s left",min:"%s min",inOptions:"App configuration",watch:"Alert again",addTitle:"Ignore a device",device:"Which device?",chooseOne:"Choose a device.",sum:"No alerts for %d %t.",hourSum:"for 1 h",daySum:"for 24 h",weekSum:"for 7 days",foreverSum:"for good",typed:"Address typed",search:"Name or IP address",seen:"Seen in an alert",noDevice:"No device with this name. You can type its IP address.",noNames:"Home Assistant does not know your devices' names: type the IP address.",time:"For how long?",day:"24 h",week:"7 days",foreverHelp:"The address is remembered, not the device: give it a fixed address in your router.",ignore:"Ignore",hour:"1 h",forever:"Always",cancel:"Cancel",wrong:"This is not a valid IP address.",guide:"Get alerts on your phone",guideText:"Three steps, about one minute.",lateText:"Home Assistant no longer answers to alerts: check that the Miellat automation still exists and is turned on.",
 mqttStep:"Install MQTT",mqttHelp:"Install and start the Mosquitto broker app, then add the discovered MQTT integration. This page moves on by itself.",mqttGo:"Install",
 importStep:"Import the automation",importHelp:"Press Preview, then import.",importGo:"Import",phoneStep:"Choose your phone",phoneHelp:"Open the “Miellat” blueprint in the list, pick your phone and save.",phoneGo:"Open the list",
 testStep:"Send a test",testStepHelp:"You get a notification, and this guide disappears.",testGo:"Send",without:"Continue without MQTT",withoutGo:"Continue",withoutHelp:"Two automations to create instead of one, and no buttons in notifications.",
-alertStep:"Create the “Miellat - Alert” automation",lifeStep:"Create the “Miellat - Silence” automation",idHelp:"Import it, then paste this webhook ID:",copy:"Copy",copied:"Copied",doneStep:"Notification received?",doneHelp:"Hide this guide once the test works.",doneGo:"All good",works:"Working",noAnswer:"No answer",alerts:"Alerts",h24:"last 24 h",d7:"last 7 days",total:"in total",perDay:"Alerts per day",recent:"Latest alerts",decoys:"Alerts per decoy",setup:"Setup",actions:"Actions",
-test:"Send a test alert",testHelp:"Checks that notifications reach your phone",testOff:"Set up phone notifications first",reset:"Clear alerts",resetHelp:"Resets counters and history, for good",sure:"Tap again to confirm",sent:"Done",testSent:"Sent: check your phone",failed:"Failed. Is the app running?",
-quiet:"All quiet",quietDetail:"Nothing touched the decoys.",last:"Last alert",lost:"No answer from the honeypot",lostDetail:"Check that the app is started.",none:"No alert yet.",
-connection:"Suspicious connection",login_attempt:"Login attempt",trap_path:"Trap page requested",brute_force:"Repeated attack",port_scan:"Port scan",user:", username \"%s\"",grouped:" (+%s similar events)",masked:". Address internal to Home Assistant: the real address may be hidden.",days:"%s days",hours:"%s h",low:"Low",high:"High",critical:"Critical",notifications:"Phone notifications",heartbeat:"Failure alert",mqtt:"MQTT entities",on:"Set up",off:"Not set up",connected:"Connected",notConnected:"Not connected"},
-fr:{today:"Auj.",range:"%a–%b sur %c",page:"Page %s",showAll:"Tout afficher (%s)",back:"Retour",pageOf:"Page %a sur %b",previous:"Page précédente",next:"Page suivante",pause:"Mettre en pause 1 h",pauseHelp:"Le temps d'un essai, par exemple",resume:"Reprendre les alertes",resumeHelp:"Le honeypot surveille de nouveau, tout de suite",paused:"Alertes en pause",turnedOff:"Coupé",ignored:"Appareils ignorés",nobody:"Aucun : tous les appareils déclenchent une alerte.",always:"Toujours",left:"Encore %s",min:"%s min",inOptions:"Configuration de l'app",watch:"Réactiver",add:"+ Ajouter",name:"Appareil",address:"Adresse IP",remaining:"Temps restant",one:"1 appareil",many:"%s appareils",addTitle:"Ignorer un appareil",device:"Quel appareil ?",chooseOne:"Choisissez un appareil.",sum:"Plus d'alerte pour %d %t.",hourSum:"pendant 1 h",daySum:"pendant 24 h",weekSum:"pendant 7 jours",foreverSum:"pour toujours",typed:"Adresse saisie",search:"Nom ou adresse IP",seen:"Vu dans une alerte",noDevice:"Aucun appareil à ce nom. Vous pouvez taper son adresse IP.",noNames:"Home Assistant ne connaît pas le nom de vos appareils : tapez l'adresse IP.",time:"Pendant combien de temps ?",day:"24 h",week:"7 jours",foreverHelp:"L'adresse est retenue, pas l'appareil : donnez-lui une adresse fixe dans votre routeur.",ignore:"Ignorer",hour:"1 h",forever:"Toujours",cancel:"Annuler",already:"Ignoré",wrong:"Cette adresse IP n'est pas valide.",guide:"Recevoir les alertes sur votre téléphone",guideText:"Trois étapes, environ une minute.",lateText:"Home Assistant ne répond plus aux alertes : vérifiez que l'automatisation Miellat existe toujours et qu'elle est activée.",
+alertStep:"Create the “Miellat - Alert” automation",lifeStep:"Create the “Miellat - Silence” automation",idHelp:"Import it, then paste this webhook ID:",copy:"Copy",copied:"Copied",doneStep:"Notification received?",doneHelp:"Hide this guide once the test works.",doneGo:"All good",works:"Working",noAnswer:"No answer",alerts:"Alerts",setup:"Setup",actions:"Actions",
+test:"Send a test alert",reset:"Clear alerts",sure:"Tap again to confirm",sent:"Done",testSent:"Sent: check your phone",failed:"Failed. Is the app running?",
+quietDetail:"Nothing touched the decoys.",lost:"No answer from the honeypot",lostDetail:"Check that the app is started.",none:"No alert yet.",
+connection:"Suspicious connection",login_attempt:"Login attempt",trap_path:"Trap page requested",brute_force:"Repeated attack",port_scan:"Port scan",user:", username “%s”",grouped:" (+%s similar events)",days:"%s days",hours:"%s h",low:"Low",high:"High",critical:"Critical",notifications:"Phone notifications",heartbeat:"Failure alert",mqtt:"MQTT entities",on:"Set up",off:"Not set up",connected:"Connected",notConnected:"Not connected"},
+fr:{svc_printer:"Imprimante",svc_custom1:"Sur mesure 1",svc_custom2:"Sur mesure 2",noneSpotted:"Aucun repéré ni ignoré",byOptions:"réglé dans la configuration de l'app",toCheck:"À vérifier",tampered:"L'historique a été modifié par un tiers.",deaf:"Home Assistant ne répond plus aux alertes.",seeSettings:"Voir les réglages",decoys:"Leurres",files:"Prêt à déposer",typedTitle:"Ce qu'il a tapé",masked:"Adresse interne à Home Assistant : l'adresse réelle est peut-être masquée.",add:"Ignorer un appareil",whatToDo:"Que faire ?",tab_home:"Accueil",tab_alerts:"Alertes",tab_devices:"Appareils",tab_traps:"Pièges",tab_settings:"Réglages",menu:"Rubriques",attack:"Attaque en cours",suspicious:"Activité suspecte",sheet:"Voir la fiche",happened:"Ce qui s'est passé",week7:"7 derniers jours",in7:"%s en 7 jours",critical1:"dont %s critique",criticalN:"dont %s critiques",noCritical:"aucune critique",spotted1:"%s repéré",spottedN:"%s repérés",ignored1:"%s ignoré",ignoredN:"%s ignorés",sown1:"%s semé",sownN:"%s semés",used1:"%s utilisé",usedN:"%s utilisés",neverUsed:"Jamais utilisé",usedOn:"Utilisé le %s",createdOn:"Créé le %s",allGood:"Tout fonctionne",allAnswer:"Tous les leurres répondent.",none7:"Aucune en 7 jours",check:"À vérifier : %s",since:"Aucune alerte depuis le %s.",now:"à l'instant",onDay:"le %s",earlier1:"%s étape plus tôt",earlier:"%s étapes plus tôt",story:"%n étapes en %m min : ",step1:"%s étape",stepN:"%s étapes",alert1:"%s alerte",alertN:"%s alertes",noAlert:"Aucune alerte",incident1:"%s incident",incidentN:"%s incidents",total1:"%s alerte au total",totalN:"%s alertes au total",level_all:"Toutes",level_critical:"Critiques",level_high:"Élevées",level_low:"Faibles",noMatch:"Aucun appareil ne correspond.",noDevicesHelp:"Ceux qui essaieront apparaîtront ici, avec tout ce qu'ils ont fait.",hushed:"Cet appareil ne déclenche pas d'alerte.",newTrap:"Créer un piège",firstTrap:"Semez votre premier piège",file_txt:"Fichier texte",file_url:"Raccourci",file_html:"Page web",health:"État",decoysHelp:"Un leurre ne reçoit des visites que si son port est ouvert dans la configuration de l'app.",everyDecoy:"Afficher les %s leurres",fewer:"Afficher moins",
+say:{connection:"Se connecte au leurre %s",login_attempt:"Essaie de s'identifier sur %s",trap_path:"Demande une page piège",brute_force:"Insiste encore et encore sur %s",spread:"Participe à une attaque menée par plusieurs appareils",port_scan:"Cherche des ports ouverts",bait_login:"Utilise un mot de passe piège sur %s",tool:"Utilise un outil d'attaque",web_attack:"Tente une attaque web",slow_scan:"Explore discrètement les leurres",trap_link:"Ouvre un lien piège",intrusion:"Croit être entré dans %s",malware:"Essaie d'installer un programme"},intrusion:"Intrus dans un leurre",malware:"Installation tentée",devices:"Appareils repérés",noDevices:"Aucun appareil n'a touché aux leurres.",riskOf:"Risque %s/100",open:"Voir",firstSeen:"Vu la première fois",lastSeen:"Vu la dernière fois",count:"Alertes",touched:"Leurres touchés",names:"Identifiants essayés",software:"Logiciel",typedHelp:"Les mots de passe ne sont jamais gardés.",qr:"QR code",qrHelp:"Imprimez-le avec une étiquette comme « Admin réseau ».",decoyFile:"Mots de passe réseau",trap_link:"Lien piège ouvert",fault:"Leurre en panne",traps:"Pièges",trapsHelp:"Laissez un lien ou un mot de passe dans une note, un e-mail ou un dossier partagé. Qui s'en sert est signalé, avec le nom du piège.",noTrap:"Aucun piège pour le moment.",trapName:"Où allez-vous le laisser ?",trapExample:"Exemple : note sur le NAS",create:"Créer",remove:"Supprimer",trapLink:"Lien",trapPassword:"Mot de passe de l'utilisateur « backup »",trapPort:"Le lien ne fonctionne que si le leurre web utilise le port 80.",searchAlerts:"Appareil, identifiant, leurre…",all:"Toutes",export:"Exporter :",nothing:"Aucune alerte ne correspond.",decoysRow:"Leurres",journal:"Historique",intact:"Intact",altered:"Modifié par un tiers",decoysOn:"Tous répondent",broken:"En panne : %s",calm:"Tout est calme",bait_login:"Mot de passe piège utilisé",tool:"Outil d'attaque reconnu",web_attack:"Attaque web",slow_scan:"Exploration discrète",spread:"Attaque depuis plusieurs appareils",with:", outil : %s",today:"Auj.",range:"%a–%b sur %c",page:"Page %s",back:"Retour",pageOf:"Page %a sur %b",previous:"Page précédente",next:"Page suivante",pause:"Mettre en pause 1 h",resume:"Reprendre les alertes",paused:"Alertes en pause",turnedOff:"Coupé",ignored:"Appareils ignorés",always:"Toujours",left:"Encore %s",min:"%s min",inOptions:"Configuration de l'app",watch:"Réactiver",addTitle:"Ignorer un appareil",device:"Quel appareil ?",chooseOne:"Choisissez un appareil.",sum:"Plus d'alerte pour %d %t.",hourSum:"pendant 1 h",daySum:"pendant 24 h",weekSum:"pendant 7 jours",foreverSum:"pour toujours",typed:"Adresse saisie",search:"Nom ou adresse IP",seen:"Vu dans une alerte",noDevice:"Aucun appareil à ce nom. Vous pouvez taper son adresse IP.",noNames:"Home Assistant ne connaît pas le nom de vos appareils : tapez l'adresse IP.",time:"Pendant combien de temps ?",day:"24 h",week:"7 jours",foreverHelp:"L'adresse est retenue, pas l'appareil : donnez-lui une adresse fixe dans votre routeur.",ignore:"Ignorer",hour:"1 h",forever:"Toujours",cancel:"Annuler",wrong:"Cette adresse IP n'est pas valide.",guide:"Recevoir les alertes sur votre téléphone",guideText:"Trois étapes, environ une minute.",lateText:"Home Assistant ne répond plus aux alertes : vérifiez que l'automatisation Miellat existe toujours et qu'elle est activée.",
 mqttStep:"Installer MQTT",mqttHelp:"Installez et démarrez l'app Mosquitto broker, puis ajoutez l'intégration MQTT découverte. Cette page avance toute seule.",mqttGo:"Installer",
 importStep:"Importer l'automatisation",importHelp:"Appuyez sur Aperçu, puis importez.",importGo:"Importer",phoneStep:"Choisir votre téléphone",phoneHelp:"Ouvrez le blueprint « Miellat » dans la liste, choisissez le téléphone, enregistrez.",phoneGo:"Ouvrir la liste",
 testStep:"Envoyer un test",testStepHelp:"Vous recevez une notification, et ce guide disparaît.",testGo:"Envoyer",without:"Continuer sans MQTT",withoutGo:"Continuer",withoutHelp:"Deux automatisations à créer au lieu d'une, et pas de boutons dans les notifications.",
-alertStep:"Créer l'automatisation « Miellat - Alerte »",lifeStep:"Créer l'automatisation « Miellat - Silence »",idHelp:"Importez-la, puis collez-y cet ID de webhook :",copy:"Copier",copied:"Copié",doneStep:"Notification reçue ?",doneHelp:"Masquez ce guide une fois le test réussi.",doneGo:"Tout est bon",works:"Actives",noAnswer:"Sans réponse",alerts:"Alertes",h24:"sur 24 h",d7:"sur 7 jours",total:"au total",perDay:"Alertes par jour",recent:"Dernières alertes",decoys:"Alertes par leurre",setup:"Réglages",actions:"Actions",
-test:"Envoyer une alerte de test",testHelp:"Vérifie que les notifications arrivent sur le téléphone",testOff:"Configurez d'abord les notifications",reset:"Effacer les alertes",resetHelp:"Remet compteurs et historique à zéro, définitivement",sure:"Appuyez encore pour confirmer",sent:"C'est fait",testSent:"Envoyée : regardez votre téléphone",failed:"Échec. L'app est-elle démarrée ?",
-quiet:"Rien à signaler",quietDetail:"Personne n'a touché aux leurres.",last:"Dernière alerte ",lost:"Le honeypot ne répond pas",lostDetail:"Vérifiez que l'app est démarrée.",none:"Aucune alerte pour le moment.",
-connection:"Connexion suspecte",login_attempt:"Tentative d'identification",trap_path:"Page piège consultée",brute_force:"Attaque répétée",port_scan:"Balayage de ports",user:", identifiant « %s »",grouped:" (+%s événements similaires)",masked:". Adresse interne à Home Assistant : l'adresse réelle est peut-être masquée.",days:"%s jours",hours:"%s h",low:"Faible",high:"Élevée",critical:"Critique",notifications:"Notifications sur téléphone",heartbeat:"Alerte de panne",mqtt:"Entités MQTT",on:"Configuré",off:"Non configuré",connected:"Connecté",notConnected:"Non connecté"}};
-const NAMES={http:"Web",ftp:"FTP",telnet:"Telnet",ssh:"SSH",smb:"SMB",rdp:"RDP",vnc:"VNC",mysql:"MySQL",redis:"Redis",mqtt:"MQTT",printer:"Printer",rtsp:"RTSP"};
+alertStep:"Créer l'automatisation « Miellat - Alerte »",lifeStep:"Créer l'automatisation « Miellat - Silence »",idHelp:"Importez-la, puis collez-y cet ID de webhook :",copy:"Copier",copied:"Copié",doneStep:"Notification reçue ?",doneHelp:"Masquez ce guide une fois le test réussi.",doneGo:"Tout est bon",works:"Actives",noAnswer:"Sans réponse",alerts:"Alertes",setup:"Réglages",actions:"Actions",
+test:"Envoyer une alerte de test",reset:"Effacer les alertes",sure:"Appuyez encore pour confirmer",sent:"C'est fait",testSent:"Envoyée : regardez votre téléphone",failed:"Échec. L'app est-elle démarrée ?",
+quietDetail:"Personne n'a touché aux leurres.",lost:"Le honeypot ne répond pas",lostDetail:"Vérifiez que l'app est démarrée.",none:"Aucune alerte pour le moment.",
+connection:"Connexion suspecte",login_attempt:"Tentative d'identification",trap_path:"Page piège consultée",brute_force:"Attaque répétée",port_scan:"Balayage de ports",user:", identifiant « %s »",grouped:" (+%s événements similaires)",days:"%s jours",hours:"%s h",low:"Faible",high:"Élevée",critical:"Critique",notifications:"Notifications sur téléphone",heartbeat:"Alerte de panne",mqtt:"Entités MQTT",on:"En place",off:"À configurer",connected:"Connecté",notConnected:"Non connecté"}};
+const NAMES={http:"Web",ftp:"FTP",telnet:"Telnet",ssh:"SSH",smb:"SMB",rdp:"RDP",vnc:"VNC",mysql:"MySQL",redis:"Redis",mqtt:"MQTT",printer:"Printer",rtsp:"RTSP",postgres:"Postgres",mongodb:"MongoDB",elastic:"Elastic",docker:"Docker",smtp:"SMTP",sip:"SIP",modbus:"Modbus",custom1:"N° 1",custom2:"N° 2",snmp:"SNMP",tftp:"TFTP",ntp:"NTP"};
 const COLOR={low:"--warn",high:"--serious",critical:"--critical"};
 let t=TEXT.en,lang="en";
+const svc=k=>t["svc_"+k]||NAMES[k]||"";
 const $=id=>document.getElementById(id);
 // Text from the network only ever goes through textContent.
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
 const ICONS={previous:"M14.500 6l-6 6 6 6",next:"M9.500 6l6 6-6 6",back:"M19 12H5M11 6l-6 6 6 6",device:"M4 5h16v11H4zM9 20h6M12 16v4",find:"M11 4a7 7 0 100 14 7 7 0 000-14M16 16l4.500 4.500",shield:"M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5",alert:"M12 4L2.500 20h19zM12 10v4M12 17v.01",bell:"M6 16V10a6 6 0 0112 0v6l2 2H4zM10 21h4",
 bin:"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",check:"M5 12.500l4.500 4.500L19 7.500",pulse:"M2 12h5l3-7 4 14 3-7h5",
-link:"M9 15l6-6M8 11l-3 3a3.500 3.500 0 005 5l3-3M16 13l3-3a3.500 3.500 0 00-5-5l-3 3",off:"M12 3a9 9 0 100 18 9 9 0 000-18M6 6l12 12",mute:"M8.500 5.300A6 6 0 0118 10v4M6 9.500V16l-2 2h14M10 21h4M3 3l18 18",key:"M8 11a4 4 0 100 8 4 4 0 000-8M11 12l8-8M16 7l3 3",page:"M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h4",plug:"M12 3a9 9 0 100 18 9 9 0 000-18M12 8v4l3 2"};
+link:"M9 15l6-6M8 11l-3 3a3.500 3.500 0 005 5l3-3M16 13l3-3a3.500 3.500 0 00-5-5l-3 3",off:"M12 3a9 9 0 100 18 9 9 0 000-18M6 6l12 12",mute:"M8.500 5.300A6 6 0 0118 10v4M6 9.500V16l-2 2h14M10 21h4M3 3l18 18",key:"M8 11a4 4 0 100 8 4 4 0 000-8M11 12l8-8M16 7l3 3",page:"M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h4",plug:"M12 3a9 9 0 100 18 9 9 0 000-18M12 8v4l3 2",home:"M4 11l8-7 8 7v9h-5v-6H9v6H4z",download:"M12 4v11M7 10l5 5 5-5M5 20h14",plus:"M12 5v14M5 12h14",sun:"M12 8a4 4 0 100 8 4 4 0 000-8M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400",week:"M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",infinite:"M12 12c-2-3-4-4-5.500-4a4 4 0 000 8c1.500 0 3.500-1 5.500-4s4-4 5.500-4a4 4 0 010 8c-1.500 0-3.500-1-5.500-4",close:"M6 6l12 12M18 6L6 18",copy:"M9 9h11v11H9zM5 15H4V4h11v1",open:"M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",globe:"M12 3a9 9 0 100 18 9 9 0 000-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",qr:"M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2",gear:"M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",down:"M6 9l6 6 6-6",up:"M6 15l6-6 6 6"};
 const icon=(name,color)=>{
   const box=el("span",undefined,"icon"),svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),path=document.createElementNS(svg.namespaceURI,"path");
   svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");path.setAttribute("d",ICONS[name]);svg.append(path);box.append(svg);
   if(color)box.style.setProperty("--c","var("+color+")");
   return box;
 };
-const row=(sign,main,side)=>{const li=el("li"),grow=el("div",undefined,"grow");grow.append(...main);li.append(sign,grow,side);return li};
 
 // Follows the Home Assistant theme when it can be read, the system otherwise.
 function theme(){
@@ -140,139 +134,95 @@ const isIp=text=>/^(\d{1,3}\.){3}\d{1,3}$/.test(text)?text.split(".").every(n=>n
 const span=m=>m>2880?t.days.replace("%s",Math.ceil(m/1440)):m>120?t.hours.replace("%s",Math.ceil(m/60)):t.min.replace("%s",m);
 const left=m=>t.left.replace("%s",span(m));
 const called=ip=>names.has(ip)?names.get(ip)+" ("+ip+")":ip;
-// Written here rather than by the app, so that old alerts follow the language too.
-function describe(e){
-  return (e.ip?called(e.ip):"")+(e.service?" → "+e.service.toUpperCase():"")+(e.username?t.user.replace("%s",()=>e.username):"")+(e.detail?", "+e.detail:"")+(e.grouped?t.grouped.replace("%s",e.grouped):"")+(e.masked?t.masked:"");
-}
-
-function days(hourly,hour){
-  const sums=new Map();
-  hourly.forEach((n,i)=>{
-    const d=new Date((hour-hourly.length+1+i)*36e5),key=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
-    sums.set(key,(sums.get(key)||0)+n);
-  });
-  return [...sums].slice(-7);
-}
-
-function chart(list){
-  const max=Math.max(1,...list.map(d=>d[1])),box=$("days"),tip=$("tip"),names=$("names");
-  tip.hidden=true;box.replaceChildren(tip);names.replaceChildren();
-  list.forEach(([time,n],i)=>{
-    const date=new Date(time),full=date.toLocaleDateString(lang,{weekday:"long",day:"numeric",month:"long"})+(lang==="fr"?" : ":": ")+n;
-    const day=el("div",undefined,"day");day.tabIndex=0;day.setAttribute("role","img");day.setAttribute("aria-label",full);
-    const bar=el("i");bar.style.height=n?Math.max(3,n/max*145)+"px":"0";
-    day.append(el("span",n),bar);
-    const show=()=>{tip.textContent=full;tip.style.left=Math.min(75,Math.max(25,(i+.5)/7*100))+"%";tip.hidden=false};
-    day.onmouseenter=day.onfocus=show;day.onmouseleave=day.onblur=()=>{tip.hidden=true};
-    box.append(day);const today=date.toDateString()===new Date().toDateString(),name=el("span",today?t.today:date.toLocaleDateString(lang,{weekday:"short"}),today?"today":"");
-    name.append(el("small",date.toLocaleDateString(lang,{day:"2-digit",month:"2-digit"})));names.append(name);
-  });
-}
-
-function status(color,sign,title,detail){
-  $("status").style.setProperty("--c","var("+color+")");$("sign").replaceChildren(...icon(sign).childNodes);$("headline").textContent=title;$("detail").textContent=detail;
-}
 
 // Links stay inside Home Assistant: /_my_redirect is its own page.
 const REPO="https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/blueprints/automation/miellat/";
 const EN={miellat:"miellat_en",alerte:"alert_en",silence:"silence_en"};
 const blueprint=name=>"/_my_redirect/blueprint_import?blueprint_url="+encodeURIComponent(REPO+(lang==="fr"?name:EN[name])+".yaml");
-const link=(text,href)=>{const a=el("a",text,"go");a.href=href;a.target="_top";return a};
-const press=(text,action)=>{const b=el("button",text,"go");b.type="button";b.onclick=()=>action(b);return b};
+const dress=(b,text,sign)=>{if(sign)b.append(icon(sign).firstChild);b.append(el("span",text));return b};
+const write=(b,text)=>{b.lastChild.textContent=text};
+const link=(text,href,sign)=>{const a=dress(el("a",undefined,"go"),text,sign);a.href=href;a.target="_top";return a};
+const press=(text,action,sign,tone)=>{const b=dress(el("button",undefined,"go"),text,sign);if(tone)b.classList.add(tone);b.type="button";b.onclick=()=>action(b);return b};
 const post=(path,body)=>load(path,{method:"POST",headers:{"X-Miellat":"1"},body:body||""});
-const ask=(path,body)=>async b=>{b.disabled=true;try{await post(path,body)}catch{b.disabled=false;b.textContent=t.failed}};
-function code(value){
-  const box=el("div",undefined,"code"),input=el("input");input.readOnly=true;input.value=value;input.setAttribute("aria-label",t.idHelp);
+const ask=(path,body)=>async b=>{b.disabled=true;try{await post(path,body)}catch{b.disabled=false;write(b,t.failed)}};
+function code(value,label=t.idHelp){
+  const box=el("div",undefined,"code"),input=el("input");input.readOnly=true;input.value=value;input.setAttribute("aria-label",label);
   // navigator.clipboard does not exist over http://, the usual way to open Home Assistant.
-  box.append(input,press(t.copy,b=>{input.select();document.execCommand("copy");b.textContent=t.copied}));
+  box.append(input,press(t.copy,b=>{input.select();document.execCommand("copy");write(b,t.copied)},"copy"));
   return box;
-}
-const ignoreFor={hour:ip=>({action:"ignore",ip,minutes:60}),forever:ip=>({action:"known",ip})};
-// "1 h" and "Always", wherever a device can be ignored.
-const durations=run=>Object.keys(ignoreFor).map(name=>{const b=press(t[name],()=>run(ignoreFor[name]));b.classList.add("small");return b});
-
-// The button of an alert, which opens the choice in place.
-function silence(ip,data){
-  const box=el("div",undefined,"choice");
-  if(data.ignored.some(d=>d.ip===ip)){box.append(el("span",t.already,"right"));return box}
-  const start=()=>{
-    box.classList.remove("open");
-    const b=press(t.ignore,()=>{box.classList.add("open");box.replaceChildren(...durations(async body=>{box.classList.remove("open");drawn="";try{await post("command",JSON.stringify(body(ip)))}catch{start()}}),close(start))});
-    b.classList.add("small","quiet");b.setAttribute("aria-label",t.ignore+" "+ip);box.replaceChildren(b);
-  };
-  start();return box;
-}
-const close=action=>{const b=press("✕",action);b.classList.add("small","quiet");b.setAttribute("aria-label",t.cancel);return b};
-
-let current;
-const columns=()=>{const li=el("li",undefined,"names");li.append(el("span",t.name),el("span",t.address),el("span",t.remaining));return li};
-function ignoredRows(data){
-  const device=(ip,time,share,action)=>{
-    const li=el("li"),box=el("div",undefined,"left");box.append(el("span",time));
-    if(share!==undefined){const gauge=el("div",undefined,"gauge"),bar=el("i");bar.style.width=Math.min(100,share*100)+"%";gauge.append(bar);box.append(gauge)}
-    li.append(el("b",names.get(ip)||ip),el("span",names.has(ip)?ip:"","ip soft"),box);if(action)li.append(action);return li;
-  };
-  return [...data.ignored.map(d=>()=>{
-    const b=press(t.watch,ask("command",JSON.stringify({action:"watch",ip:d.ip})));b.setAttribute("aria-label",t.watch+" "+called(d.ip));
-    return d.minutes===null?device(d.ip,t.always,undefined,b):device(d.ip,span(d.minutes),d.minutes/d.total,b);
-  }),...data.configured.map(ip=>()=>device(ip,t.inOptions))];
-}
-function ignored(data){
-  current=data;
-  const rows=ignoredRows(data);
-  $("ignored").replaceChildren(...(rows.length?[columns(),...rows.slice(0,FEW).map(make=>make())]:[el("li",t.nobody,"soft")]));
-  $("foot").hidden=!rows.length;$("count").textContent=rows.length===1?t.one:t.many.replace("%s",rows.length);
-  $("allIgnored").replaceChildren(...(rows.length>FEW?[press(t.showAll.replace(" (%s)",""),()=>openPage("ignored"))]:[]));
-  const add=press(t.add,form);add.classList.add("main");$("add").hidden=!$("form").hidden;$("add").replaceChildren(add);
 }
 
 // Devices that can be ignored: those of the alerts first, then those Home Assistant can name.
 function choices(){
-  const taken=new Set(current.ignored.map(d=>d.ip)),seen=new Set(current.details.recent.map(e=>e.ip).filter(Boolean));
+  const taken=new Set(current.ignored.map(d=>d.ip)),seen=new Set([...sheets.map(d=>d.ip),...alerts.map(e=>e.ip)].filter(Boolean));
   const known=[...names.keys()].sort((a,b)=>names.get(a).localeCompare(names.get(b),lang,{numeric:true}));
   return [...new Set([...seen,...known])].filter(ip=>!taken.has(ip)).map(ip=>({ip,name:names.get(ip)||"",seen:seen.has(ip)}));
 }
-
-const plain=text=>text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-const TIMES={hour:60,day:1440,week:10080,forever:null};
+const TIMES={hour:60,day:1440,week:10080,forever:null},CLOCKS={hour:"plug",day:"sun",week:"week",forever:"infinite"};
 function form(){
-  const box=$("form"),input=el("input"),list=el("ul",undefined,"pick"),hint=el("p",undefined,"soft"),times=el("div",undefined,"times"),sum=el("p"),wrong=el("p"),label=el("label",t.device,"label");
+  const box=el("div",undefined,"form"),input=el("input"),list=el("ul",undefined,"pick"),hint=el("p",undefined,"soft s"),times=el("div",undefined,"times"),sum=el("p"),label=el("label",t.device,"label");
   let time="hour",chosen="";
-  const close=()=>{box.hidden=true;box.replaceChildren();ignored(current);$("add").firstChild.focus()};
+  const close=()=>{adding="";delete shown.device;openPane("devicePane",false);devicePage()};
   const save=press(t.ignore,async()=>{
-    const ip=chosen,minutes=TIMES[time];save.disabled=true;
+    const ip=chosen;save.disabled=true;
     // The app has the last word: an address it refuses is not in its answer.
-    try{const now=await post("command",JSON.stringify(minutes?{action:"ignore",ip,minutes}:{action:"known",ip}));if(now.ignored.some(d=>d.ip===ip))return close();wrong.textContent=t.wrong}
-    catch{wrong.textContent=t.failed}
+    try{const now=await post("command",order(ip,TIMES[time]));if(now.ignored.some(d=>d.ip===ip)){device=ip;close();return openPane("devicePane",true)}sum.textContent=t.wrong}
+    catch{sum.textContent=t.failed}
     save.disabled=false;
-  });
+  },"mute");
   const mark=()=>{
     list.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.ip===chosen));
     [...times.children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.time===time));
-    save.disabled=!chosen;wrong.textContent="";
-    sum.className=chosen?"":"soft";sum.textContent=chosen?t.sum.replace("%t",t[time+"Sum"]).replace("%d",()=>names.get(chosen)||chosen)+(time==="forever"?" "+t.foreverHelp:""):t.chooseOne;
+    save.disabled=!chosen;sum.className=chosen?"":"soft";
+    sum.textContent=chosen?t.sum.replace("%t",t[time+"Sum"]).replace("%d",()=>nameOf(chosen))+(time==="forever"?" "+t.foreverHelp:""):t.chooseOne;
   };
   const update=()=>{
     const text=input.value.trim().toLowerCase(),match=choices().filter(d=>plain(d.name+" "+d.ip).includes(plain(text)));
     chosen=isIp(text)?text:"";
     if(chosen){const at=match.findIndex(d=>d.ip===chosen);match.unshift(at<0?{ip:chosen,name:names.get(chosen)||""}:match.splice(at,1)[0])}
     list.replaceChildren(...match.map(d=>{
-      const li=el("li"),b=el("button"),grow=el("span",undefined,"grow"),tick=icon("check");tick.className="tick";b.type="button";b.dataset.ip=d.ip;
+      const li=el("li"),b=el("button"),grow=el("span",undefined,"grow"),tick=el("span",undefined,"tick");tick.append(icon("check").firstChild);b.type="button";b.dataset.ip=d.ip;
       grow.append(el("b",d.name||d.ip),el("small",[d.name&&d.ip,d.seen?t.seen:!d.name&&t.typed].filter(Boolean).join(" · ")));
       b.append(icon(d.seen?"alert":"device",d.seen?"--warn":"--bar"),grow,tick);b.onclick=()=>{chosen=d.ip;mark()};li.append(b);return li;
     }));
     label.textContent=t.device+(match.length?" ("+match.length+")":"");list.scrollTop=0;
-    hint.textContent=text&&!match.length?t.noDevice:names.size?"":t.noNames;
-    hint.hidden=!hint.textContent;hint.style.marginTop="10px";mark();
+    hint.textContent=text&&!match.length?t.noDevice:names.size?"":t.noNames;hint.hidden=!hint.textContent;mark();
   };
-  Object.keys(TIMES).forEach(name=>{const b=el("button",t[name]);b.type="button";b.dataset.time=name;b.onclick=()=>{time=name;mark()};times.append(b)});
-  times.setAttribute("role","group");times.setAttribute("aria-label",t.time);wrong.setAttribute("role","status");sum.setAttribute("aria-live","polite");
-  input.id="device";input.placeholder=t.search;input.autocomplete="off";input.spellcheck=false;input.maxLength=64;input.oninput=update;
+  Object.keys(TIMES).forEach(name=>{const b=dress(el("button"),t[name],CLOCKS[name]);b.type="button";b.dataset.time=name;b.onclick=()=>{time=name;mark()};times.append(b)});
+  times.setAttribute("role","group");times.setAttribute("aria-label",t.time);sum.setAttribute("role","status");
+  label.htmlFor=input.id="choose";input.placeholder=t.search;input.autocomplete="off";input.spellcheck=false;input.maxLength=64;input.oninput=update;
   input.onkeydown=e=>{if(e.key==="Enter")(chosen?save:list.querySelector("button"))?.click()};box.onkeydown=e=>{if(e.key==="Escape")close()};
-  const top=el("div",undefined,"top"),field=el("div"),search=el("div",undefined,"search"),group=el("div"),end=el("div",undefined,"end"),buttons=el("div"),cancel=press(t.cancel,close);
-  label.htmlFor="device";cancel.classList.add("quiet");save.classList.add("main");
-  top.append(icon("mute","--bar"),el("b",t.addTitle));search.append(icon("find").firstChild,input);field.append(label,search,list,hint);group.append(el("span",t.time,"label"),times);buttons.append(cancel,save);end.append(sum,buttons);
-  box.replaceChildren(top,field,group,end,wrong);box.hidden=false;update();ignored(current);input.focus({preventScroll:true});box.scrollIntoView({block:"nearest"});
+  const field=el("div"),find=el("div",undefined,"search"),group=el("div"),end=el("div",undefined,"end"),buttons=el("div");save.classList.add("main");
+  find.append(icon("find").firstChild,input);field.append(label,find,list,hint);group.append(el("p",t.time,"label"),times);buttons.append(press(t.cancel,close,"close","plain"),save);end.append(sum,buttons);
+  box.append(el("h1",t.addTitle),field,group,end);$("device").replaceChildren(box);update();
+}
+
+// QR code, versions 1 to 5, low correction, mask 0: enough for a link, and nothing to download.
+function qr(text){
+  const bytes=[...new TextEncoder().encode(text)],v=[17,32,53,78,106].findIndex(n=>bytes.length<=n)+1;
+  if(!v)return null;
+  const room=[19,34,55,80,108][v-1],fix=[7,10,15,20,26][v-1],n=17+4*v;
+  let bits="0100"+[bytes.length,...bytes].map(b=>b.toString(2).padStart(8,"0")).join("")+"0000";
+  const words=bits.match(/.{8}/g).map(b=>parseInt(b,2));
+  for(let pad=236;words.length<room;pad^=236^17)words.push(pad);
+  const exp=[],log=[];for(let i=0,x=1;i<255;i++){exp[i]=x;log[x]=i;x<<=1;if(x>255)x^=285}
+  const times=(a,b)=>a&&b?exp[(log[a]+log[b])%255]:0;
+  let poly=[1];for(let i=0;i<fix;i++){const next=[...poly,0];poly.forEach((c,j)=>next[j+1]^=times(c,exp[i]));poly=next}
+  const rest=[...words,...Array(fix).fill(0)];
+  for(let i=0;i<room;i++){const c=rest[i];if(c)poly.forEach((p,j)=>rest[i+j]^=times(p,c))}
+  bits=[...words,...rest.slice(room)].map(b=>b.toString(2).padStart(8,"0")).join("");
+  const m=Array.from({length:n},()=>Array(n).fill(null)),put=(r,c,on)=>{if(r>=0&&c>=0&&r<n&&c<n)m[r][c]=on};
+  for(const [r,c] of [[0,0],[0,n-7],[n-7,0]])for(let i=-1;i<8;i++)for(let j=-1;j<8;j++){const far=Math.max(Math.abs(i-3),Math.abs(j-3));put(r+i,c+j,far!==2&&far<4)}
+  for(let i=8;i<n-8;i++)m[6][i]=m[i][6]=i%2===0;
+  if(v>1)for(let i=-2;i<3;i++)for(let j=-2;j<3;j++)m[n-7+i][n-7+j]=Math.max(Math.abs(i),Math.abs(j))!==1;
+  const format="111011111000100";
+  [...format].forEach((b,i)=>{const on=b==="1";if(i<6)m[8][i]=on;else if(i===6)m[8][7]=on;else if(i===7)m[8][8]=on;else if(i===8)m[7][8]=on;else m[14-i][8]=on;if(i<7)m[n-1-i][8]=on;else m[8][n-15+i]=on});
+  m[n-8][8]=true;
+  let at=0,up=true;
+  for(let c=n-1;c>0;c-=2){if(c===6)c--;for(let k=0;k<n;k++){const r=up?n-1-k:k;for(const x of [c,c-1])if(m[r][x]===null)m[r][x]=(bits[at++]==="1")!==((r+x)%2===0)}up=!up}
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),path=document.createElementNS(svg.namespaceURI,"path");
+  svg.setAttribute("viewBox",[-4,-4,n+8,n+8].join(" "));svg.setAttribute("class","qr");svg.setAttribute("role","img");
+  path.setAttribute("d",m.map((line,r)=>line.map((on,c)=>on?"M"+c+" "+r+"h1v1h-1z":"").join("")).join(""));svg.append(path);return svg;
 }
 let hidden=false;
 try{hidden=localStorage.miellatGuide==="done"}catch{}
@@ -282,137 +232,386 @@ function guide(data){
   if(ready)return;
   const steps=[],step=(name,help,action,extra)=>{
     const li=el("li",undefined,"step"),n=el("span",String(steps.length+1),"icon"),grow=el("div",undefined,"grow");
-    grow.append(el("b",t[name]),el("p",t[help],"soft"));if(extra)grow.append(extra);
-    li.append(n,grow,action);steps.push(li);
+    grow.append(el("b",t[name]),el("p",t[help],"soft"));grow.append(action);if(extra)grow.append(extra);
+    li.append(n,grow);steps.push(li);
   };
-  const test=()=>step("testStep","testStepHelp",press(t.testGo,async b=>{await ask("command",'{"action":"test"}')(b);setTimeout(refresh,1500);setTimeout(refresh,4000)}));
+  const test=()=>step("testStep","testStepHelp",press(t.testGo,async b=>{await ask("command",'{"action":"test"}')(b);setTimeout(refresh,1500);setTimeout(refresh,4000)},"bell"));
   if(data.webhooks&&!data.linked){
-    step("alertStep","idHelp",link(t.importGo,blueprint("alerte")),code(data.webhooks[0]));
-    step("lifeStep","idHelp",link(t.importGo,blueprint("silence")),code(data.webhooks[1]));
-    step("doneStep","doneHelp",press(t.doneGo,()=>{hidden=true;try{localStorage.miellatGuide="done"}catch{}$("guide").hidden=true}));
+    step("alertStep","idHelp",link(t.importGo,blueprint("alerte"),"download"),code(data.webhooks[0]));
+    step("lifeStep","idHelp",link(t.importGo,blueprint("silence"),"download"),code(data.webhooks[1]));
+    step("doneStep","doneHelp",press(t.doneGo,()=>{hidden=true;try{localStorage.miellatGuide="done"}catch{}$("guide").hidden=true},"check"));
   }else if(data.mqtt){
-    step("importStep","importHelp",link(t.importGo,blueprint("miellat")));
-    step("phoneStep","phoneHelp",link(t.phoneGo,"/config/blueprint/dashboard"));
+    step("importStep","importHelp",link(t.importGo,blueprint("miellat"),"download"));
+    step("phoneStep","phoneHelp",link(t.phoneGo,"/config/blueprint/dashboard","open"));
     test();
   }else{
-    step("mqttStep","mqttHelp",link(t.mqttGo,"/_my_redirect/supervisor_addon?addon=core_mosquitto"));
-    step("without","withoutHelp",press(t.withoutGo,ask("webhooks")));
+    step("mqttStep","mqttHelp",link(t.mqttGo,"/_my_redirect/supervisor_addon?addon=core_mosquitto","download"));
+    step("without","withoutHelp",press(t.withoutGo,ask("webhooks"),"next"));
     steps.forEach(li=>li.firstChild.replaceChildren(...icon(li===steps[0]?"link":"off").childNodes));
   }
   $("intro").textContent=data.late?t.lateText:data.mqtt||data.webhooks?t.guideText:"";
-  $("steps").replaceChildren(...steps);
+  // Without MQTT these are two choices, not steps that follow each other.
+  $("steps").classList.toggle("or",!data.mqtt&&!data.webhooks);$("steps").replaceChildren(...steps);
 }
 
-let able={};
-function draw(b,state=""){
-  const name=b.dataset.name,text=el("span",undefined,"grow");
-  b.classList.remove("sure","done","failed");if(state)b.classList.add(state);
-  b.disabled=state==="done"||!state&&!able[name];
-  // Nothing to clear: no button, once its "Done" has been shown.
-  b.hidden=name==="reset"&&!able.reset&&!state;
-  const help=state==="sure"?t.sure:state==="done"?t[name+"Sent"]||t.sent:state==="failed"?t.failed:t[name+(able[name]?"Help":"Off")];
-  text.append(el("b",t[name]),el("small",help));b.replaceChildren(icon(state==="done"?"check":b.dataset.icon),text);
-  $("said").textContent=state?help:"";
+
+// One-tap actions tell what happened on the button itself, and to screen readers.
+function act(text,body,sign,done){
+  return press(text,async b=>{
+    b.disabled=true;let said=done||t.sent;
+    try{await post("command",body)}catch{said=t.failed}
+    write(b,$("said").textContent=said);setTimeout(()=>{write(b,text);b.disabled=false},3000);
+  },sign);
+}
+// Two taps instead of confirm(), which some mobile apps block.
+function sure(text,action,label){
+  let timer;
+  const b=press(text,()=>{
+    if(b.classList.contains("sure")){clearTimeout(timer);b.classList.remove("sure");write(b,text);return action(b)}
+    b.classList.add("sure");write(b,$("said").textContent=t.sure);timer=setTimeout(()=>{b.classList.remove("sure");write(b,text)},4000);
+  },"bin","danger");if(label)b.setAttribute("aria-label",text+" "+label);return b;
+}
+const tagged=(b,go)=>{b.dataset.go=go;return b};
+const button=(cls,action,go)=>{const b=el("button",undefined,cls);b.type="button";b.onclick=()=>action(b);return tagged(b,go)};
+// Redraws without losing the keyboard's place.
+function keep(draw){
+  const go=document.activeElement?.dataset?.go;draw();
+  if(go&&document.activeElement?.dataset?.go!==go)[...document.querySelectorAll("[data-go]")].find(e=>e.dataset.go===go)?.focus({preventScroll:true});
+}
+// Draws again only when what it shows has changed: something may be open or selected in it.
+const shown={};
+function fresh(name,...what){const key=JSON.stringify([lang,...what]);if(shown[name]===key)return false;shown[name]=key;return true}
+const unfolded=new Map();
+function fold(key,title,start,...content){
+  const box=el("details");box.open=unfolded.has(key)?unfolded.get(key):start;box.ontoggle=()=>unfolded.set(key,box.open);
+  box.append(tagged(el("summary",title),"fold"+key),...content);return box;
 }
 
-const when=iso=>new Date(iso).toLocaleString(lang,{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
-const KIND={login_attempt:"key",trap_path:"page",connection:"plug"};
-function alertRow(e,data){
-  const chip=el("span",t[e.severity],"chip"),head=el("div",undefined,"head");chip.style.setProperty("--c","var("+COLOR[e.severity]+")");
-  head.append(el("b",t[e.event_type]||e.title),chip);
-  const li=row(icon(KIND[e.event_type]||"alert",COLOR[e.severity]),[head,el("p",describe(e),"soft")],el("time",when(e.timestamp)));
-  if(e.ip)li.append(silence(e.ip,data));
-  return li;
+// Alerts of the same device, close in time, are told as one story.
+let alerts=[],sheets=[],groups=[],asked="";
+const RANK={low:1,high:2,critical:3};
+function gather(){
+  const found=new Map();
+  alerts.forEach((e,i)=>{const key=e.incident?"n"+e.incident.id:"a"+i;if(!found.has(key))found.set(key,[]);found.get(key).push(e)});
+  groups=[...found.values()].map(events=>({
+    id:events[events.length-1].timestamp+events[events.length-1].event_type,ip:events[0].ip,events,at:Date.parse(events[0].timestamp),
+    worst:events.reduce((a,b)=>(RANK[b.severity]||0)>(RANK[a.severity]||0)?b:a),
+  }));
+}
+// What to show first: the most serious story of the last hour.
+const urgent=()=>groups.filter(g=>Date.now()-g.at<36e5).reduce((a,b)=>a&&(RANK[a.worst.severity]||0)>=(RANK[b.worst.severity]||0)?a:b,null)||groups[0];
+const color=severity=>COLOR[severity]||"--bar";
+const tint=(e,name)=>{e.style.setProperty("--c","var("+name+")");return e};
+const chip=(text,name)=>tint(el("span",text,"chip"),name);
+const nameOf=ip=>names.get(ip)||ip;
+// Written here rather than by the app, so that old alerts follow the language too.
+const brief=e=>(t.say[e.event_type]||t[e.event_type]||e.title).replace("%s",()=>svc(e.service));
+const say=e=>brief(e)+(e.username?t.user.replace("%s",()=>e.username):"")+(e.detail?(lang==="fr"?" : ":": ")+e.detail:"")+(e.tool&&e.tool!==e.detail?t.with.replace("%s",()=>e.tool):"")+(e.grouped?t.grouped.replace("%s",e.grouped):"");
+const clock=iso=>new Date(iso).toLocaleTimeString(lang,{hour:"2-digit",minute:"2-digit"});
+const when=iso=>new Date(iso).toLocaleString(lang,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+const day=time=>new Date(time).toLocaleDateString(lang,{day:"numeric",month:"short"});
+const short=time=>new Date(time).toDateString()===new Date().toDateString()?clock(time):day(time);
+function ago(time){
+  const minutes=Math.max(0,Math.round((Date.now()-time)/6e4)),relative=new Intl.RelativeTimeFormat(lang);
+  return minutes<1?t.now:minutes<60?relative.format(-minutes,"minute"):minutes<1440?relative.format(-Math.round(minutes/60),"hour"):t.onDay.replace("%s",day(time));
+}
+const plural=(n,one,many)=>t[n<2&&(lang==="fr"||n===1)?one:many].replace("%s",n);
+function steps(events,max){
+  const list=el("ol",undefined,"steps"),before=events.length-max;
+  if(before>0)list.append(el("li",plural(before,"earlier1","earlier"),"more"));
+  events.slice(0,max).reverse().forEach(e=>{const li=tint(el("li"),color(e.severity));li.append(el("time",clock(e.timestamp)),el("i"),el("span",say(e)));list.append(li)});
+  return list;
+}
+function todo(group){
+  const e=group.worst,box=el("div",undefined,"todo");
+  box.append(el("h3",t.whatToDo),el("p",e.advice?.replace(/Wi-Fi/g,"Wi\u2011Fi")));
+  if(group.events.some(e=>e.masked))box.append(el("p",t.masked));
+  if(e.technique)box.append(el("p","MITRE ATT&CK "+e.technique));
+  box.hidden=!e.advice;return box;
+}
+const summed=g=>{
+  if(g.events.length===1)return say(g.events[0]);
+  const minutes=Math.max(1,Math.ceil((g.at-Date.parse(g.events[g.events.length-1].timestamp))/6e4));
+  return t.story.replace("%n",g.events.length).replace("%m",minutes)+[...new Set(g.events.map(e=>t[e.event_type]||e.title).reverse())].join(", ").toLowerCase();
+};
+// "1 h", "24 h"… open in place of the button.
+function silence(ip){
+  const box=el("div",undefined,"line wrap");
+  const start=()=>{box.classList.remove("open");box.replaceChildren(tagged(press(t.ignore,()=>{
+    box.classList.add("open");
+    box.replaceChildren(...Object.entries(TIMES).map(([name,minutes])=>press(t[name],async()=>{box.classList.remove("open");try{await post("command",order(ip,minutes))}catch{start()}},CLOCKS[name],"warn")),press(t.cancel,start,"close","plain"));
+    box.firstChild.focus();
+  },"mute","warn"),"ignore"+ip))};
+  start();return box;
+}
+const order=(ip,minutes)=>JSON.stringify(minutes?{action:"ignore",ip,minutes}:{action:"known",ip});
+const quiet=ip=>current.ignored.some(d=>d.ip===ip)||current.configured.includes(ip);
+
+// Tabs
+const TABS={home:"home",alerts:"alert",devices:"device",traps:"link",settings:"gear"};
+let tab="home",current;
+let lost=false;
+function go(name){
+  tab=name;$("banner").hidden=name!=="home"&&!lost;document.querySelectorAll("[data-tab]").forEach(v=>{v.hidden=v.dataset.tab!==name});
+  document.querySelectorAll(".pane").forEach(p=>p.classList.remove("opened"));
+  delete shown.tabs;keep(tabs);scrollTo(0,0);
+}
+function tabs(){
+  const urgentOnes=current?.summary.threat==="attack"?groups.filter(g=>g.worst.severity==="critical"&&Date.now()-g.at<36e5).length:0;
+  if(!fresh("tabs",tab,urgentOnes))return;
+  $("tabs").setAttribute("aria-label",t.menu);
+  $("tabs").replaceChildren(...Object.entries(TABS).map(([name,sign])=>{
+    const b=button("",()=>go(name),"tab"+name);b.append(icon(sign).firstChild,el("span",t["tab_"+name]));
+    if(name===tab)b.setAttribute("aria-current","page");
+    if(name==="alerts"&&urgentOnes)b.append(el("i",urgentOnes));return b;
+  }));
 }
 
-// A few entries on the main page, all of them on their own page.
-const FEW=5,PER_PAGE=10;
-let page=null;
-function openPage(kind){page={kind,at:0,alerts:[],key:"",from:scrollY};$("page").replaceChildren();$("page").hidden=false;document.querySelector("main").classList.add("full");scrollTo(0,0);drawPage()}
-function closePage(){const from=page.from;page=null;$("page").hidden=true;document.querySelector("main").classList.remove("full");scrollTo(0,from)}
+// Home
+function banner(name,sign,title,detail,action){
+  if(!fresh("banner",name,title,detail,action?.key))return;
+  tint($("banner"),name);$("sign").replaceChildren(icon(sign).firstChild);$("headline").textContent=title;$("detail").textContent=detail;
+  const b=action&&tagged(action.make(),"banner");b?.classList.add("main");$("act").replaceChildren(...(b?[b]:[]));
+}
+const THREAT={attack:["--critical","alert"],suspicious:["--warn","alert"]};
+function status(data){
+  const s=data.summary,g=urgent(),test=able(data)?{key:"test",make:()=>act(t.test,'{"action":"test"}',"bell",t.testSent)}:null;
+  if(data.paused)return banner("--warn","mute",t.paused,left(data.paused),{key:"resume",make:()=>act(t.resume,'{"action":"resume"}',"bell")});
+  if(THREAT[s.threat]&&g){
+    const text=brief(g.worst),who=g.ip?called(g.ip)+" "+text[0].toLowerCase()+text.slice(1):text;
+    return banner(...THREAT[s.threat],t[s.threat],who+", "+ago(g.at),g.ip&&{key:g.ip,make:()=>press(t.sheet,()=>openDevice(g.ip),"device")});
+  }
+  const wrong=[s.broken.length&&broken(s)+".",!data.intact&&t.tampered,data.late&&t.deaf].filter(Boolean);
+  if(wrong.length)return banner("--warn","alert",t.toCheck,wrong.join(" "),{key:"settings",make:()=>press(t.seeSettings,()=>go("settings"),"gear")});
+  banner("--good","shield",t.calm,(s.last?t.since.replace("%s",day(s.last.timestamp)).replace("..","."):t.quietDetail)+" "+t.allAnswer,test);
+}
+const broken=s=>t.broken.replace("%s",s.broken.map(svc).join(", "));
+const able=data=>data.webhook||data.mqtt||data.webhooks;
+function days(hourly,hour){
+  const sums=new Map();
+  hourly.forEach((n,i)=>{
+    const d=new Date((hour-hourly.length+1+i)*36e5),key=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+    sums.set(key,(sums.get(key)||0)+n);
+  });
+  return [...sums].slice(-7);
+}
+function chart(list){
+  const max=Math.max(1,...list.map(d=>d[1])),box=el("div"),tip=el("div");box.id="days";tip.id="tip";tip.hidden=true;box.append(tip);
+  list.forEach(([time,n],i)=>{
+    const date=new Date(time),full=date.toLocaleDateString(lang,{weekday:"long",day:"numeric",month:"long"})+(lang==="fr"?" : ":": ")+n,today=date.toDateString()===new Date().toDateString();
+    const one=el("div"),space=el("em"),bar=el("i"),name=el("span",undefined,today?"today":"");one.tabIndex=0;one.setAttribute("role","img");one.setAttribute("aria-label",full);
+    space.style.flex=max-n+" 0 0";bar.style.flex=n+" 0 0";name.append(today?t.today:date.toLocaleDateString(lang,{weekday:"short"}),el("br"),day(time));one.append(space,el("b",n),bar,name);
+    one.onmouseenter=one.onfocus=()=>{tip.textContent=full;tip.style.left=Math.min(75,Math.max(25,(i+.5)/7*100))+"%";tip.hidden=false};one.onmouseleave=one.onblur=()=>{tip.hidden=true};
+    box.append(one);
+  });
+  return box;
+}
+const head=(title,side)=>{const box=el("div",undefined,"line");box.append(el("h2",title,"grow"),side);return box};
+function homePage(data){
+  const s=data.summary,g=!data.paused&&THREAT[s.threat]&&urgent();
+  if(g){if(fresh("left",g,[...names]))$("left").replaceChildren(head(t.happened,chip(t[g.worst.severity],color(g.worst.severity))),steps(g.events,6),todo(g))}
+  else{const list=days(data.details.hourly,data.details.hour);if(fresh("left",list,s.alerts_7d))$("left").replaceChildren(head(t.week7,el("span",plural(s.alerts_7d,"alert1","alertN"),"soft s")),chart(list))}
+  const serious=alerts.filter(e=>e.severity==="critical"&&Date.now()-Date.parse(e.timestamp)<6048e5).length,ill=sheets.some(d=>d.worst==="critical"&&!quiet(d.ip)),traps=Object.values(data.traps),used=traps.filter(x=>x.used).length;
+  const wrong=checks(data).filter(c=>!c.ok&&!c.optional).map(c=>c.name);
+  const rows=[["alerts",serious?"--critical":"--bar",!s.alerts_7d?t.none7:t.in7.replace("%s",s.alerts_7d)+", "+(serious?plural(serious,"critical1","criticalN"):t.noCritical)],
+    ["devices",ill?"--critical":sheets.length?"--warn":"--bar",!sheets.length&&!data.ignored.length&&!data.configured.length?t.noneSpotted:plural(sheets.length,"spotted1","spottedN")+", "+plural(data.ignored.length+data.configured.length,"ignored1","ignoredN")],
+    ["traps",used?"--serious":"--bar",traps.length?plural(traps.length,"sown1","sownN")+", "+(used?plural(used,"used1","usedN"):t.neverUsed.toLowerCase()):t.noTrap],
+    ["settings",wrong.length?"--warn":"--good",wrong.length?t.check.replace("%s",wrong.join(", ")):t.allGood]];
+  if(fresh("sum",rows))$("sum").replaceChildren(...rows.map(([name,tone,text])=>{const b=button("",()=>go(name),"sum"+name),grow=el("div",undefined,"grow");grow.append(el("h3",t["tab_"+name]),el("p",text,"soft s"));b.append(icon(TABS[name],tone),grow,icon("next").firstChild);return b}));
+}
+
+// Alerts
+const PER_PAGE=10,LEVELS=["all","critical","high","low"],search={text:"",level:"all",at:0},opened=new Set();
+const plain=text=>text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const seeker=(label,name,change)=>{
+  const input=el("input");input.type="search";input.placeholder=label;input.setAttribute("aria-label",label);input.autocomplete="off";input.maxLength=64;tagged(input,name);
+  input.oninput=()=>change(plain(input.value.trim()));return [icon("find").firstChild,input];
+};
+function filter(){
+  if(!fresh("filter"))return;
+  const times=el("div",undefined,"times"),box=el("div",undefined,"search");Object.assign(search,{text:"",level:"all",at:0});
+  LEVELS.forEach(level=>{const b=button("",()=>{search.level=level;search.at=0;[...times.children].forEach(o=>o.setAttribute("aria-pressed",o===b));incidents()},level);b.textContent=t["level_"+level];b.setAttribute("aria-pressed",level==="all");times.append(b)});
+  box.append(...seeker(t.searchAlerts,"searchAlerts",text=>{search.text=text;search.at=0;incidents()}));$("filter").replaceChildren(times,box);
+  $("files").replaceChildren(t.export+" ",...["csv","json"].flatMap(type=>{const a=el("a",type.toUpperCase());a.href=a.download="miellat."+type;return [a," "]}));
+}
 // Page numbers to show, never more than 7 places: first, last, and those around the current one.
 function slots(at,count){
   if(count<8)return [...Array(count).keys()];
   const middle=at<4?[1,2,3,4,null]:at>count-5?[null,count-5,count-4,count-3,count-2]:[null,at-1,at,at+1,null];
   return [0,...middle,count-1];
 }
-async function drawPage(){
-  const box=$("page"),mine=page,data=current,alerts=page.kind==="recent";
-  if(box.querySelector(".open"))return;
-  // The whole history is only asked for when it has changed.
-  const key=data.summary.total+" "+data.details.kept+" "+data.summary.last?.timestamp;
-  if(alerts&&mine.key!==key)try{const answer=await fetch("alerts");if(!answer.ok)throw 0;mine.alerts=await answer.json();mine.key=key}catch{if(!mine.alerts.length){mine.alerts=data.details.recent}}
-  if(page!==mine)return;
-  const all=alerts?mine.alerts.map(e=>()=>alertRow(e,data)):ignoredRows(data),count=Math.max(1,Math.ceil(all.length/PER_PAGE));
-  mine.at=Math.min(mine.at,count-1);
-  const focus=document.activeElement?.dataset?.go,top=el("div",undefined,"top"),list=el("ul",undefined,alerts?"rows alerts":"devices"),pages=el("nav",undefined,"pages");
-  const back=el("button",undefined,"back");back.type="button";back.title=t.back;back.setAttribute("aria-label",t.back);back.dataset.go="back";back.append(icon("back").firstChild);back.onclick=closePage;
-  top.append(back,el("h2",t[mine.kind]),el("span",all.length,"chip"));
-  if(!alerts&&all.length)list.append(columns());
-  list.append(...(all.length?all.slice(mine.at*PER_PAGE,(mine.at+1)*PER_PAGE).map(make=>make()):[el("li",alerts?t.none:t.nobody,"soft")]));
-  const go=(name,to,label,content,cls)=>{
-    const b=el("button",undefined,cls);b.type="button";b.dataset.go=name;b.setAttribute("aria-label",label);b.append(content);b.disabled=to<0||to>=count;
-    b.onclick=()=>{box.querySelector(".open")?.classList.remove("open");mine.at=to;drawPage();scrollTo(0,0)};return b;
-  };
-  const arrow=(name,to)=>go(name,to,t[name],icon(name).firstChild,"step");
-  const numbers=slots(mine.at,count).map(n=>{
-    if(n===null)return el("span","…","gap");
-    const b=go("page"+n,n,t.page.replace("%s",n+1),String(n+1),"number");if(n===mine.at)b.setAttribute("aria-current","page");return b;
-  });
-  const from=mine.at*PER_PAGE,range=t.range.replace("%a",from+1).replace("%b",Math.min(all.length,from+PER_PAGE)).replace("%c",all.length);
-  pages.append(el("span",range,"range"),arrow("previous",mine.at-1),el("span",t.pageOf.replace("%a",mine.at+1).replace("%b",count),"here"),...numbers,arrow("next",mine.at+1));pages.hidden=count<2;
-  box.replaceChildren(top,list,pages);if(focus)box.querySelector('[data-go="'+focus+'"]')?.focus();
+function incidents(){
+  const all=groups.filter(g=>(search.level==="all"||g.worst.severity===search.level)&&plain((g.ip?called(g.ip):"")+" "+g.events.map(e=>say(e)+" "+(t[e.event_type]||"")).join(" ")).includes(search.text)),count=Math.max(1,Math.ceil(all.length/PER_PAGE));
+  search.at=Math.min(search.at,count-1);
+  if($("incidents").querySelector(".open")||!fresh("incidents",search,all,[...opened],[...names],current.ignored.map(d=>d.ip)))return;
+  const from=search.at*PER_PAGE;
+  $("incidents").replaceChildren(...(all.length?all.slice(from,from+PER_PAGE).map(incident):[el("li",groups.length?t.nothing:t.none,"none")]));
+  const turn=(name,to,label,content,cls)=>{const b=button(cls,()=>{search.at=to;keep(incidents);scrollTo(0,0)},name);b.setAttribute("aria-label",label);b.append(content);b.disabled=to<0||to>=count;return b};
+  const arrow=(name,to)=>turn(name,to,t[name],icon(name).firstChild,"step");
+  $("pages").replaceChildren(el("span",t.range.replace("%a",from+1).replace("%b",Math.min(all.length,from+PER_PAGE)).replace("%c",all.length),"range"),arrow("previous",search.at-1),el("span",t.pageOf.replace("%a",search.at+1).replace("%b",count),"here"),
+    ...slots(search.at,count).map(n=>{if(n===null)return el("span","…","gap");const b=turn("page"+n,n,t.page.replace("%s",n+1),String(n+1),"number");if(n===search.at)b.setAttribute("aria-current","page");return b}),arrow("next",search.at+1));
+  $("pages").hidden=count<2;
+  $("kept").textContent=plural(groups.length,"incident1","incidentN")+" · "+plural(current.summary.total,"total1","totalN");
+}
+function incident(g){
+  const li=el("li"),open=opened.has(g.id),e=g.worst,title=el("div",undefined,"line"),grow=el("div",undefined,"grow");
+  const b=button("open-row",()=>{if(!opened.delete(g.id))opened.add(g.id);$("incidents").querySelector(".open")?.classList.remove("open");keep(incidents)},"open"+g.id);b.setAttribute("aria-expanded",open);
+  title.append(el("h3",g.ip?nameOf(g.ip):t[e.event_type]||e.title),chip(t[e.severity]||"",color(e.severity)));grow.append(title,el("p",summed(g)));
+  b.append(icon(KIND[e.event_type]||"alert",color(e.severity)),grow,el("time",when(g.events[0].timestamp)),icon("down").firstChild);li.append(b);
+  if(open){
+    const inside=el("div",undefined,"inside"),actions=el("div",undefined,"line wrap mt");inside.append(steps(g.events,30),todo(g));
+    if(g.ip){if(sheets.some(d=>d.ip===g.ip))actions.append(tagged(press(t.sheet,()=>openDevice(g.ip),"device"),"sheet"+g.id));if(!quiet(g.ip))actions.append(silence(g.ip));inside.append(actions)}
+    li.append(inside);
+  }
+  return li;
+}
+const KIND={login_attempt:"key",bait_login:"key",trap_link:"link",intrusion:"key",malware:"bin",web_attack:"page",tool:"find",trap_path:"page",connection:"plug"};
+
+// Devices, those that touched the decoys and those that are ignored.
+let device="",wanted="",adding="";
+const openPane=(id,open)=>{$(id).classList.toggle("opened",open);scrollTo(0,0)};
+function openDevice(ip){go("devices");device=ip;adding="";keep(devicePage);openPane("devicePane",true)}
+const back=(pane,redraw)=>{const b=button("back",()=>{adding="";openPane(pane,false);redraw()},"back");b.append(icon("back").firstChild,t.back);return b};
+const rest=d=>d.minutes===undefined?t.inOptions:d.minutes===null?t.always:left(d.minutes);
+// On a phone the right side is not shown: its help goes here.
+const blank=(text,help)=>{const li=el("li",text,"none");li.append(el("p",help,"phone"));return li};
+function choice(selected,sign,title,detail,action,go){
+  const li=el("li"),b=button("",action,go),grow=el("div",undefined,"grow");grow.append(title,detail);b.append(sign,grow);if(selected)b.setAttribute("aria-current","true");li.append(b);return li;
+}
+function devicePage(){
+  if(!current)return;
+  const muted=[...current.ignored,...current.configured.map(ip=>({ip}))],active=sheets.filter(d=>!quiet(d.ip)),match=ip=>plain(called(ip)).includes(wanted);
+  const all=[...active,...muted].map(d=>d.ip);if(!all.includes(device))device=all[0]||"";
+  if(fresh("find"))$("find").replaceChildren(...seeker(t.search,"searchDevice",text=>{wanted=text;keep(devicePage)}));
+  if(fresh("deviceList",device,adding,wanted,active,muted,[...names])){
+    const pickOne=ip=>()=>{device=ip;adding="";keep(devicePage);openPane("devicePane",true)};
+    const seen=active.filter(d=>match(d.ip)).map(d=>{
+      const last=groups.find(g=>g.ip===d.ip),title=el("div",undefined,"line"),detail=el("div"),gauge=tint(el("div",undefined,"gauge"),color(d.worst)),bar=el("i");
+      title.append(el("h3",nameOf(d.ip),"grow"),el("time",short(d.last*1000)));bar.style.width=d.risk+"%";gauge.append(bar);detail.append(el("p",last?say(last.worst):plural(d.alerts,"alert1","alertN")),gauge);
+      return choice(!adding&&d.ip===device,icon("device",color(d.worst)),title,detail,pickOne(d.ip),"device"+d.ip);
+    });
+    const hushed=muted.filter(d=>match(d.ip)).map(d=>choice(!adding&&d.ip===device,icon("mute","--soft"),el("h3",nameOf(d.ip)),el("p",rest(d)),pickOne(d.ip),"device"+d.ip));
+    $("deviceList").replaceChildren(...seen,...(!all.length?[blank(t.noDevices,t.noDevicesHelp)]:!seen.length&&!hushed.length?[el("li",t.noMatch,"none")]:[]),...(hushed.length?[el("li",t.ignored,"label"),...hushed]:[]));
+    $("find").hidden=all.length<4&&!wanted;
+    $("addDevice").replaceChildren(tagged(press(t.add,()=>{adding="device";form();devicePage();openPane("devicePane",true);$("choose").focus()},"plus"),"addDevice"));
+  }
+  if(!adding)deviceSheet();
+}
+function deviceSheet(){
+  const box=$("device"),d=sheets.find(s=>s.ip===device),hush=current.ignored.find(i=>i.ip===device)||(current.configured.includes(device)?{ip:device}:null),mine=groups.filter(g=>g.ip===device);
+  if(!device){if(fresh("device"))box.replaceChildren(el("h1",t.noDevices),el("p",t.noDevicesHelp,"soft mt"));return}
+  if(box.querySelector(".open")&&shown.deviceFor===device||!fresh("device",d,hush,mine,names.get(device)))return;
+  shown.deviceFor=device;
+  const top=el("div",undefined,"line wrap"),grow=el("div",undefined,"grow");grow.append(el("h1",nameOf(device)));if(names.has(device))grow.append(el("p",device,"soft"));top.append(grow);
+  if(d)top.append(chip(t.riskOf.replace("%s",d.risk),color(d.worst)));
+  if(!hush)top.append(silence(device));else if(hush.minutes!==undefined)top.append(tagged(act(t.watch,JSON.stringify({action:"watch",ip:device}),"bell"),"watch"));
+  box.replaceChildren(back("devicePane",devicePage),top);
+  if(hush)box.append(el("p",hush.minutes===undefined?t.hushed.replace(/\.$/,", ")+t.byOptions+".":t.hushed+" "+rest(hush)+".","todo"));
+  if(!d)return;
+  if(mine.length&&!hush)box.append(todo(mine.find(g=>g.worst.severity===d.worst)||mine[0]));
+  if(mine.length){
+    box.append(el("h2",t.happened));
+    if(mine.length===1)box.append(steps(mine[0].events,12));
+    else mine.slice(0,8).forEach((g,i)=>box.append(fold("g"+g.id,when(g.events[0].timestamp)+" · "+plural(g.events.length,"step1","stepN"),i===0,steps(g.events,12))));
+  }
+  const facts=el("dl",undefined,"facts"),fact=(name,value)=>{if(value){const pair=el("div");pair.append(el("dt",name),el("dd",value));facts.append(pair)}};
+  fact(t.firstSeen,when(d.first*1000));fact(t.lastSeen,when(d.last*1000));fact(t.count,String(d.alerts));fact(t.touched,Object.keys(d.services).map(svc).join(", "));fact(t.names,d.names.join(", "));fact(t.software,d.tool);box.append(facts);
+  if(d.sessions.length){box.append(el("h2",t.typedTitle),el("p",t.typedHelp,"soft s"));d.sessions.forEach((s,i)=>box.append(fold("s"+d.ip+s.service+s.at,svc(s.service)+" · "+when(s.at*1000),i===0,el("pre",s.lines.join("\n")))))}
 }
 
-let drawn="";
-function show(data){
-  const hass=home();lang=hass&&!data.forced?pick(hass.language):data.language;t=TEXT[lang];names=hass?devices(hass):new Map();
+// Traps to leave anywhere.
+let trap="";
+function trapPage(){
+  if(!current)return;
+  const list=Object.entries(current.traps).sort((a,b)=>b[1].created-a[1].created);if(!current.traps[trap])trap=list[0]?.[0]||"";
+  const used=x=>x.used?t.usedOn.replace("%s",day(x.used*1000)):t.neverUsed;
+  if(fresh("trapList",list,trap,adding)){
+    $("trapList").replaceChildren(...(list.length?list.map(([name,x])=>choice(!adding&&name===trap,icon("link",x.used?"--serious":"--bar"),el("h3",name),el("p",used(x)),()=>{trap=name;adding="";keep(trapPage);openPane("trapPane",true)},"trap"+name)):[blank(t.noTrap,t.trapsHelp)]));
+    const add=press(t.newTrap,()=>{adding="trap";trapForm();trapPage();openPane("trapPane",true);$("place").focus()},"plus");$("addTrap").replaceChildren(tagged(add,"addTrap"));
+  }
+  const x=current.traps[trap],box=$("trap");
+  if(adding||!fresh("trap",trap,x))return;
+  if(!x)return box.replaceChildren(back("trapPane",trapPage),el("h1",t.firstTrap),el("p",t.trapsHelp,"soft mt"));
+  const url="http://"+location.hostname+"/s/"+x.token,top=el("div",undefined,"line wrap"),grow=el("div",undefined,"grow"),name=trap;
+  grow.append(el("h1",name),el("p",t.createdOn.replace("%s",day(x.created*1000))+" · "+used(x),"soft"));top.append(grow,sure(t.remove,ask("command",JSON.stringify({action:"untrap",name})),name));
+  box.replaceChildren(back("trapPane",trapPage),top,el("p",t.trapLink,"soft s mt"),code(url,t.trapLink),el("p",t.trapPassword,"soft s mt"),code(x.password,t.trapPassword),el("h2",t.files,"mb"),sowing(url,x.password),el("p",t.trapPort,"soft s mt"));
+}
+// Ready-made files and a QR code, made here: the app knows nothing about them.
+function sowing(url,password){
+  const box=el("div"),row=el("div",undefined,"line wrap"),title=t.decoyFile;
+  const files={txt:title+"\r\n\r\n"+url+"\r\nbackup / "+password+"\r\n",url:"[InternetShortcut]\r\nURL="+url+"\r\n",
+    // The picture calls the decoy as soon as the file is opened.
+    html:"<!doctype html><meta charset=utf-8><title>"+title+"</title><h1>"+title+"</h1><p>backup / "+password+"<p><a href=\""+url+"\">"+url+"</a><img src=\""+url+"\" alt=\"\" width=1 height=1>"};
+  for(const [type,text] of Object.entries(files)){const a=dress(el("a",undefined,"go"),t["file_"+type],{txt:"page",url:"open",html:"globe"}[type]);a.href="data:application/octet-stream;charset=utf-8,"+encodeURIComponent(text);a.download=title+"."+type;row.append(a)}
+  box.append(row);
+  const code=qr(url);if(code){const more=el("div");code.setAttribute("aria-label",t.qr);more.append(code,el("p",t.qrHelp,"soft s"));more.hidden=true;row.append(press(t.qr,b=>{more.hidden=!more.hidden;b.setAttribute("aria-expanded",!more.hidden)},"qr"));box.append(more)}
+  return box;
+}
+function trapForm(){
+  const box=el("form"),label=el("label",t.trapName,"label"),field=el("div"),input=el("input",undefined,"field"),wrong=el("p"),save=dress(el("button",undefined,"go main"),t.create,"plus"),end=el("div",undefined,"end"),buttons=el("div");
+  const close=()=>{adding="";delete shown.trap;openPane("trapPane",false);trapPage()};
+  label.htmlFor=input.id="place";input.placeholder=t.trapExample;input.maxLength=48;input.required=true;input.autocomplete="off";wrong.setAttribute("role","status");
+  box.onsubmit=async e=>{
+    e.preventDefault();save.disabled=true;const before=new Set(Object.keys(current.traps));
+    try{const now=await post("command",JSON.stringify({action:"trap",name:input.value})),made=Object.keys(now.traps).find(name=>!before.has(name));if(made){trap=made;close();return openPane("trapPane",true)}}catch{}
+    wrong.textContent=t.failed;save.disabled=false;
+  };
+  box.onkeydown=e=>{if(e.key==="Escape")close()};
+  field.append(label,input);buttons.append(press(t.cancel,close,"close","plain"),save);end.append(wrong,buttons);box.append(el("h1",t.newTrap),el("p",t.trapsHelp,"soft"),field,end);$("trap").replaceChildren(box);
+}
+
+// Settings
+const checks=data=>[
+  {sign:"pulse",name:t.decoysRow,ok:!data.summary.broken.length,yes:t.decoysOn,no:broken(data.summary)},
+  {sign:"shield",name:t.journal,ok:data.intact,yes:t.intact,no:t.altered},
+  {sign:"bell",name:t.notifications,ok:!data.late&&(data.linked||data.webhook||data.webhooks),yes:data.linked?t.works:t.on,no:data.late?t.noAnswer:t.off},
+  {sign:"plug",name:t.heartbeat,ok:data.linked||data.heartbeat||data.webhooks,yes:t.on,no:t.off},
+  {sign:"link",name:t.mqtt,ok:data.mqtt,optional:data.webhook||data.webhooks,yes:t.connected,no:t.notConnected}];
+let every=false;
+function settings(data){
+  const s=data.summary,list=checks(data),clear=s.total>0||data.details.recent.length>0;
+  if(fresh("setup",list))$("setup").replaceChildren(...list.map(c=>{const li=el("li");li.append(icon(c.ok?c.sign:"off",c.ok?"--good":c.optional?"--soft":"--warn"),el("h3",c.name,"grow"),el("span",c.ok?c.yes:c.no,"right"));return li}));
+  if(fresh("actions",clear,!!data.paused,!!able(data))){
+    const test=act(t.test,'{"action":"test"}',"bell",t.testSent),pause=data.paused?act(t.resume,'{"action":"resume"}',"bell"):act(t.pause,'{"action":"pause","minutes":60}',"mute");test.disabled=!able(data);
+    // Nothing to clear: no button.
+    $("actions").replaceChildren(tagged(test,"test"),tagged(pause,"pause"),...(clear?[tagged(sure(t.reset,ask("reset")),"reset")]:[]));
+  }
+  const all=Object.entries(s.services),main=all.filter(([k,n])=>n||!s.decoys[k]||["http","ftp","telnet"].includes(k));
+  if(!fresh("decoys",s.services,s.decoys,every))return;
+  $("decoys").replaceChildren(...(every?all:main).sort((a,b)=>b[1]-a[1]).map(([k,n])=>{
+    const li=el("li"),grow=el("div",undefined,"grow"),on=s.decoys[k],b=button("switch",async()=>{b.disabled=true;try{await post("command",JSON.stringify({action:"decoy",service:k,on:!on}))}catch{$("said").textContent=t.failed}b.disabled=false},"decoy"+k);
+    b.setAttribute("role","switch");b.setAttribute("aria-checked",on);b.setAttribute("aria-label",svc(k));grow.append(el("h3",svc(k)),el("p",on?n?plural(n,"alert1","alertN"):t.noAlert:t.turnedOff,"soft"));li.append(grow,b);return li;
+  }));
+  $("decoys").classList.toggle("many",every);
+  $("moreDecoys").replaceChildren(...(main.length<all.length?[tagged(press(every?t.fewer:t.everyDecoy.replace("%s",all.length),()=>{every=!every;keep(()=>settings(current))},every?"up":"down"),"every")]:[]));
+}
+
+async function show(data){
+  const hass=home();lang=hass&&!data.forced?pick(hass.language):data.language;t=TEXT[lang];names=hass?devices(hass):new Map();current=data;
   const system=hass&&!data.forced&&pick(hass.config?.language);
   if(system&&system!==data.language&&system!==told){told=system;post("command",JSON.stringify({action:"language",language:system})).catch(()=>{told=""})}
-document.documentElement.lang=lang;
-  document.querySelectorAll("[data-t]").forEach(e=>{e.textContent=t[e.dataset.t]});
-  const s=data.summary;
-  if(data.paused)status("--warn","mute",t.paused,left(data.paused));
-  else if(s.last)status(s.alerts_24h?COLOR[s.last.severity]:"--good",s.alerts_24h?"alert":"shield",t.last+": "+when(s.last.timestamp),describe(s.last));
-  else status("--good","shield",t.quiet,t.quietDetail);
-  // Redrawn only when something changed, to keep focus and tooltips.
-  const now=JSON.stringify([lang,data,[...names]]);if(now===drawn)return;drawn=now;
-  $("h24").textContent=s.alerts_24h;$("d7").textContent=s.alerts_7d;$("total").textContent=s.total;
-  guide(data);
-  chart(days(data.details.hourly,data.details.hour));
-  const recent=data.details.recent.slice(0,FEW).map(e=>alertRow(e,data));
-  if(!$("recent").querySelector(".open"))$("recent").replaceChildren(...(recent.length?recent:[el("li",t.none,"soft")]));
-  $("allRecent").replaceChildren(...(data.details.kept>FEW?[press(t.showAll.replace("%s",data.details.kept),()=>openPage("recent"))]:[]));
-  const decoys=Object.entries(s.services).filter(([k,n])=>n||!s.decoys[k]||["http","ftp","telnet"].includes(k)).sort((a,b)=>b[1]-a[1]),most=Math.max(1,...decoys.map(d=>d[1]));
-  $("decoys").replaceChildren(...decoys.map(([k,n])=>{
-    const li=el("li"),track=el("div",undefined,"track"),bar=el("i");bar.style.width=n/most*100+"%";track.append(bar);li.append(el("span",NAMES[k]),track,el("span",s.decoys[k]?String(n):t.turnedOff,s.decoys[k]?"":"soft"));return li;
-  }));
-  const set=(sign,name,ok,yes,no)=>row(icon(ok?sign:"off",ok?"--good":"--soft"),[el("span",name)],el("span",ok?yes:no,"right"));
-  $("setup").replaceChildren(set("bell",t.notifications,!data.late&&(data.linked||data.webhook||data.webhooks),data.linked?t.works:t.on,data.late?t.noAnswer:t.off),set("pulse",t.heartbeat,data.linked||data.heartbeat||data.webhooks,t.on,t.off),set("link",t.mqtt,data.mqtt,t.connected,t.notConnected));
-  ignored(data);if(page)drawPage();
-  const pause=$("pause");pause.dataset.icon=data.paused?"bell":"mute";pause.dataset.name=data.paused?"resume":"pause";pause.dataset.body=JSON.stringify(data.paused?{action:"resume"}:{action:"pause",minutes:60});
-  able={pause:true,resume:true,test:data.webhook||data.mqtt||data.webhooks,reset:s.total>0||data.details.recent.length>0};
-  document.querySelectorAll("button[data-name]").forEach(b=>{if(!b.className.match(/sure|done|failed/))draw(b)});
+  // The lists are only asked for when something has been added to them.
+  const s=data.summary,key=JSON.stringify([s.total,s.last?.timestamp,data.details.kept,data.details.typed]);
+  if(key!==asked)try{
+    const [a,b]=await Promise.all(["alerts","devices"].map(async path=>{const answer=await fetch(path);if(!answer.ok)throw 0;return answer.json()}));alerts=a;sheets=b;asked=key;
+  }catch{if(!alerts.length)alerts=data.details.recent}
+  if(current!==data)return;
+  lost=false;$("tabs").hidden=$("rule").hidden=false;$("banner").hidden=tab!=="home";document.querySelectorAll(".view").forEach(v=>{v.hidden=v.dataset.tab!==tab});
+  gather();document.documentElement.lang=lang;document.querySelectorAll("[data-t]").forEach(e=>{e.textContent=t[e.dataset.t]});
+  keep(()=>{tabs();status(data);guide(data);homePage(data);filter();incidents();devicePage();trapPage();settings(data)});
 }
 
 async function load(path,options){
   const answer=await fetch(path,options);
   if(!answer.ok)throw new Error(answer.status);
-  const data=await answer.json();show(data);return data;
+  const data=await answer.json();await show(data);return data;
 }
-const refresh=()=>load("data").catch(()=>{drawn="";status("--critical","alert",t.lost,t.lostDetail)});
-
-// Two clicks instead of confirm(), which some mobile apps block.
-document.querySelectorAll("button[data-name]").forEach(b=>{
-  let timer;
-  const then=(state,ms)=>{clearTimeout(timer);draw(b,state);timer=setTimeout(()=>draw(b),ms)};
-  b.onclick=async()=>{
-    if(!b.classList.contains("sure"))return then("sure",4000);
-    clearTimeout(timer);b.disabled=true;
-    try{await post(b.dataset.post,b.dataset.body);then("done",2500)}
-    catch{then("failed",5000)}
-  };
+const refresh=()=>load("data").catch(()=>{
+  lost=true;
+  // Nothing has ever been received: the language comes from Home Assistant, and only the message is shown.
+  if(!current){lang=pick(home()?.language||navigator.language);t=TEXT[lang];document.documentElement.lang=lang;tabs()}
+  $("tabs").hidden=!current;$("rule").hidden=!current;document.querySelectorAll(".view").forEach(v=>{v.hidden=!current||v.dataset.tab!==tab});
+  $("banner").hidden=false;banner("--critical","alert",t.lost,t.lostDetail);
 });
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&page)closePage()});
-theme();refresh();setInterval(()=>{if(!document.hidden){theme();refresh()}},10000);
+tabs();theme();refresh();setInterval(()=>{if(!document.hidden){theme();refresh()}},10000);
 </script></body></html>

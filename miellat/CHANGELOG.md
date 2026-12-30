@@ -2,6 +2,42 @@
 
 **English** · [Français](https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/miellat/CHANGELOG.fr.md)
 
+## 0.8.0
+
+- **Trap password**: fake pages (`/passwords.txt`, `/.env`, `/config.json`) leave a password lying around,
+  different in each home. If it is used on a decoy, the alert is critical.
+- **Intruders slowed down**: the more a device insists, the longer decoys take to answer (`slow_down` option).
+- **Threat level**: `sensor.miellat_threat` is `calm`, `suspicious` or `attack`, and goes down by itself.
+- **What to do?**: every alert comes with simple advice, in the panel and on the phone.
+- **Reactions**: red lights, siren, spoken announcement and camera picture, chosen in the automation.
+  Import the blueprint again to get them.
+- **Attacks recognized**: tools (Nmap, Hydra, Mirai...), known web flaws, slow exploration over a day, same
+  username tried from several devices. A device already reported for something serious is judged more
+  severely at its next visit.
+- **Usernames read** on RDP, MySQL, MQTT, Redis, PostgreSQL and SMTP.
+- **Nine new decoys**, closed by default: PostgreSQL, MongoDB, Elasticsearch, Docker, SMTP, SIP, Modbus, and
+  two to write yourself.
+- **Traps to sow**: the panel creates links and passwords to leave wherever you want.
+- **Maze**: robots that ignore `robots.txt` get lost in endless pages.
+- **History**: search, filter by severity, CSV and JSON export, sending to a syslog server.
+- **Self-test**: every hour the app checks that its decoys answer, and tells you otherwise.
+- MITRE ATT&CK technique given for each alert.
+- **Device pages**: risk out of 100, decoys touched, usernames tried, and what was typed, without the
+  passwords.
+- **Intruders "inside"**: after three tries, FTP and Telnet pretend to open on fake files and a fake terminal.
+  No command is ever run. `open_decoys` option.
+- **One notification per incident**: alerts of the same device replace each other instead of piling up.
+- **Night and absence**: every alert is one level more severe, if you choose so in the automation.
+- **Ready-made traps**: text file, shortcut and web page, and a QR code to print.
+- **Profiles** for a router and a home controller, and UDP decoys: SNMP, TFTP, NTP.
+- **Windows share**: the SMB decoy reads the username and the name of the computer.
+- **Sealed history**: every alert carries a fingerprint that depends on those before it. The panel tells whether
+  someone changed the history.
+- **New panel with tabs**: the home tab tells at a glance whether all is quiet or what is going on, and what to
+  do. Alerts of the same attack are told as one story. Devices and traps come as a list with their details,
+  and each decoy has its switch in the settings.
+- Dates with the month in letters ("Dec 30"), which cannot be misread.
+
 ## 0.7.0
 
 - The app is now called **Miellat**, with its own logo. Everything is renamed: repository, app, entities

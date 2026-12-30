@@ -20,14 +20,14 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.webp">
-    <img alt="The panel: last alert, counters, alerts per day, actions and latest alerts" src="docs/images/panel-light.webp" width="820">
+    <img alt="The home tab of the panel during an attack: what happened, what to do, and a summary of the other tabs" src="docs/images/panel-light.webp" width="820">
   </picture>
   <br><sub>The built-in panel, with made-up data.</sub>
 </p>
 
 ## How it works
 
-1. The app opens **fake services** on your network: NAS, FTP, Telnet, and nine more to choose from.
+1. The app opens **fake services** on your network: NAS, FTP, Telnet, and twenty-one more to choose from.
 2. An infected device or an intruder explores the network and **comes across them**.
 3. You get **a notification** with the address of the device and what it tried.
 
@@ -41,7 +41,10 @@
 - **Easy to set up**: a guide in three steps, no ID to make up and no file to edit.
 - **In English and French**: the app follows the language of Home Assistant.
 - **Useful alerts**: three severity levels, similar events grouped, detection of scans and repeated
-  attacks.
+  attacks, and simple advice on what to do.
+- **Trap password**: a fake password left lying around. Whoever uses it gives themselves away.
+- **Your home reacts**: red lights, siren, spoken announcement, camera picture. Pick your devices from a
+  list, whatever their brand.
 - **You stay in control**: pause alerts, turn a decoy off, or ignore a device by choosing it by name,
   for an hour or for good.
 - **Made for your automations**: every alert can trigger your actions, a button of your own can be added

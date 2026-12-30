@@ -26,6 +26,8 @@ fn custom_page_is_optional_and_limited() {
 async fn state_is_saved_regularly() {
     let path = std::env::temp_dir().join(format!("miellat-tick-{}.json", std::process::id()));
     let hub = Arc::new(Hub::new(&Options::default(), path.clone()).unwrap());
+    // Written once at the start: only the regular copy matters here.
+    std::fs::remove_file(&path).unwrap();
     let task = tokio::spawn(maintain(hub, Duration::from_millis(5)));
     while !path.exists() {
         tokio::time::sleep(Duration::from_millis(5)).await;

@@ -2,6 +2,42 @@
 
 [English](CHANGELOG.md) · **Français**
 
+## 0.8.0
+
+- **Mot de passe piège** : de fausses pages (`/passwords.txt`, `/.env`, `/config.json`) laissent traîner un
+  mot de passe propre à votre installation. S'il est réutilisé sur un leurre, l'alerte est critique.
+- **Intrus ralentis** : plus un appareil insiste, plus les leurres tardent à répondre (réglage `slow_down`).
+- **Niveau de menace** : `sensor.miellat_threat` vaut `calm`, `suspicious` ou `attack`, et redescend seul.
+- **Que faire ?** : chaque alerte donne un conseil simple, dans le panneau et sur le téléphone.
+- **Réactions** : lampes en rouge, sirène, annonce vocale et image de caméra, à choisir dans
+  l'automatisation. Réimportez le blueprint pour en profiter.
+- **Attaques reconnues** : outils (Nmap, Hydra, Mirai...), failles web connues, exploration lente sur une
+  journée, même identifiant essayé depuis plusieurs appareils. Un appareil déjà signalé pour un fait grave
+  est jugé plus sévèrement à sa visite suivante.
+- **Identifiants lus** sur RDP, MySQL, MQTT, Redis, PostgreSQL et SMTP.
+- **Neuf nouveaux leurres**, fermés d'origine : PostgreSQL, MongoDB, Elasticsearch, Docker, SMTP, SIP,
+  Modbus, et deux à écrire vous-même.
+- **Pièges à semer** : le panneau crée des liens et des mots de passe à laisser où vous voulez.
+- **Labyrinthe** : les robots qui ignorent `robots.txt` se perdent dans des pages sans fin.
+- **Historique** : recherche, filtre par gravité, export CSV et JSON, envoi à un serveur syslog.
+- **Auto-test** : l'app vérifie toutes les heures que ses leurres répondent, et vous prévient sinon.
+- Technique MITRE ATT&CK indiquée pour chaque alerte.
+- **Fiche par appareil** : risque sur 100, leurres touchés, identifiants essayés, et ce qu'il a tapé, sans les
+  mots de passe.
+- **Intrus « à l'intérieur »** : après trois essais, FTP et Telnet font semblant de s'ouvrir sur de faux
+  fichiers et un faux terminal. Aucune commande n'est exécutée. Réglage `open_decoys`.
+- **Une notification par incident** : les alertes d'un même appareil se remplacent au lieu de s'empiler.
+- **Nuit et absence** : chaque alerte monte d'un cran, au choix dans l'automatisation.
+- **Pièges prêts à l'emploi** : fichiers texte, raccourci et page web, et QR code à imprimer.
+- **Profils** routeur et box domotique, et leurres UDP : SNMP, TFTP, NTP.
+- **Partage Windows** : le leurre SMB relève le nom d'utilisateur et le nom de l'ordinateur.
+- **Historique scellé** : chaque alerte porte une empreinte qui dépend des précédentes. Le panneau indique si
+  quelqu'un a modifié l'historique.
+- **Nouveau panneau à onglets** : l'accueil dit d'un coup d'œil si tout est calme ou ce qui se passe, et quoi
+  faire. Les alertes d'une même attaque sont racontées comme une seule histoire. Appareils et pièges
+  s'affichent en liste avec leur détail, et chaque leurre a son interrupteur dans les réglages.
+- Dates avec le mois en lettres (« 30 déc. »), sans ambiguïté.
+
 ## 0.7.0
 
 - L'app s'appelle désormais **Miellat**, avec son logo. Tout est renommé : dépôt, app, entités

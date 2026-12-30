@@ -141,6 +141,7 @@ fn french(name: &str) -> String {
         "Alert" => "Alerte",
         "Last alert" => "Dernière alerte",
         "Last IP address" => "Dernière adresse IP",
+        "Threat level" => "Niveau de menace",
         "Last severity" => "Dernière gravité",
         "Alerts 24 h" => "Alertes sur 24 h",
         "Alerts 7 days" => "Alertes sur 7 jours",
@@ -206,6 +207,16 @@ fn discovery(lang: Lang) -> Value {
                 "json_attributes_topic": TOPIC_STATE,
                 "json_attributes_template": "{{ (value_json.last or {}) | tojson }}",
             }),
+        ),
+    );
+    add(
+        "threat",
+        "sensor",
+        "Threat level",
+        "mdi:shield-search",
+        merge(
+            state("{{ value_json.threat }}"),
+            json!({"device_class": "enum", "options": ["calm", "suspicious", "attack"]}),
         ),
     );
     add(

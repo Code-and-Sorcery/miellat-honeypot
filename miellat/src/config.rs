@@ -12,6 +12,8 @@ pub enum Profile {
     Nas,
     Camera,
     Printer,
+    Router,
+    Hub,
 }
 
 fn chosen<'de, D: Deserializer<'de>>(options: D) -> Result<Option<Lang>, D::Error> {
@@ -20,6 +22,34 @@ fn chosen<'de, D: Deserializer<'de>>(options: D) -> Result<Option<Lang>, D::Erro
         return Ok(None);
     }
     Lang::deserialize(value).map(Some).map_err(D::Error::custom)
+}
+
+/// A decoy written by the user. "\r", "\n" and "\\" are understood in both texts.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Custom {
+    pub name: String,
+    pub banner: String,
+    pub answer: String,
+}
+
+fn unescape(text: &str) -> String {
+    let mut out = String::new();
+    let mut letters = text.chars();
+    while let Some(letter) = letters.next() {
+        match (letter, letters.as_str().chars().next()) {
+            ('\\', Some(next @ ('r' | 'n' | '\\'))) => {
+                letters.next();
+                out.push(match next {
+                    'r' => '\r',
+                    'n' => '\n',
+                    _ => '\\',
+                });
+            }
+            _ => out.push(letter),
+        }
+    }
+    out
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -36,6 +66,12 @@ pub struct Options {
     pub ignored_ips: Vec<String>,
     pub cooldown_seconds: u64,
     pub test_on_start: bool,
+    pub slow_down: bool,
+    /// Lets the intruder in after a few tries, to see what they are after.
+    pub open_decoys: bool,
+    /// "address" or "address:port" of a syslog server.
+    pub syslog_server: Option<String>,
+    pub custom_decoys: Vec<Custom>,
 }
 
 impl Default for Options {
@@ -50,6 +86,10 @@ impl Default for Options {
             ignored_ips: Vec::new(),
             cooldown_seconds: 300,
             test_on_start: false,
+            slow_down: true,
+            open_decoys: true,
+            syslog_server: None,
+            custom_decoys: Vec::new(),
         }
     }
 }
@@ -71,6 +111,10 @@ impl Options {
         }
         if options.webhook_id.is_some() && options.webhook_id == options.heartbeat_webhook_id {
             return Err("webhook_id and heartbeat_webhook_id must be different".into());
+        }
+        for custom in &mut options.custom_decoys {
+            custom.banner = unescape(&custom.banner);
+            custom.answer = unescape(&custom.answer);
         }
         Ok(options)
     }

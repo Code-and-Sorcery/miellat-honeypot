@@ -34,26 +34,6 @@ blueprint:
                   value: high
                 - label: Attaques seulement
                   value: critical
-        extra_actions:
-          name: Actions en plus
-          description: >-
-            Lampe rouge, sirène, etc. Les variables severity, ip, message et device
-            sont utilisables dans les modèles.
-          default: []
-          selector:
-            action:
-        extra_minimum:
-          name: Gravité minimale pour les actions en plus
-          default: high
-          selector:
-            select:
-              options:
-                - label: Toute connexion
-                  value: low
-                - label: Tentatives d'identification et attaques
-                  value: high
-                - label: Attaques seulement
-                  value: critical
         button_title:
           name: Bouton à vous
           description: >-
@@ -68,6 +48,28 @@ blueprint:
           default: []
           selector:
             action:
+        people:
+          name: Personnes de la maison
+          description: >-
+            Quand tout le monde est absent, chaque alerte monte d'un cran de gravité.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: person
+        night_start:
+          name: Début de la nuit
+          description: >-
+            La nuit aussi, chaque alerte monte d'un cran. Deux heures identiques : jamais.
+          default: "00:00:00"
+          selector:
+            time:
+        night_end:
+          name: Fin de la nuit
+          default: "00:00:00"
+          selector:
+            time:
         running:
           name: Capteur d'état du honeypot
           default: binary_sensor.miellat_running
@@ -84,6 +86,83 @@ blueprint:
               min: 1
               max: 120
               unit_of_measurement: min
+    reactions:
+      name: Réactions
+      description: >-
+        Facultatif. Choisissez ce qui doit réagir chez vous : tout s'arrête ensuite, et les lampes
+        reprennent leur état.
+      icon: mdi:alarm-light
+      collapsed: true
+      input:
+        extra_minimum:
+          name: Gravité minimale pour réagir
+          description: Vaut aussi pour les actions en plus.
+          default: high
+          selector:
+            select:
+              options:
+                - label: Toute connexion
+                  value: low
+                - label: Tentatives d'identification et attaques
+                  value: high
+                - label: Attaques seulement
+                  value: critical
+        lights:
+          name: Lampes à passer en rouge
+          description: Une lampe sans couleur s'allume simplement.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: light
+        sirens:
+          name: Sirènes ou prises à allumer
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: [siren, switch]
+        reaction_seconds:
+          name: Durée des lampes et des sirènes
+          default: 30
+          selector:
+            number:
+              min: 5
+              max: 600
+              unit_of_measurement: s
+        speakers:
+          name: Enceintes qui annoncent l'alerte
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: media_player
+        voice:
+          name: Voix des enceintes
+          description: Un service de synthèse vocale, nécessaire pour les annonces.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: tts
+        camera:
+          name: Caméra à joindre à la notification
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: camera
+        extra_actions:
+          name: Actions en plus
+          description: >-
+            Pour tout le reste. Les variables severity, ip, message, device et advice sont
+            utilisables dans les modèles.
+          default: []
+          selector:
+            action:
 
 # Rien n'attend un appui sur un bouton : une rafale d'alertes n'en cache aucune.
 mode: parallel
@@ -117,6 +196,11 @@ variables:
   running: !input running
   extra_minimum: !input extra_minimum
   button_title: !input button_title
+  lights: !input lights
+  sirens: !input sirens
+  speakers: !input speakers
+  voice: !input voice
+  camera: !input camera
   levels: {low: 1, high: 2, critical: 3, info: 4, test: 4}
   data: "{{ trigger.payload_json if trigger.id == 'alert' else {} }}"
   # Langue de l'app : elle suit celle de Home Assistant.
@@ -125,13 +209,33 @@ variables:
        | default('fr', true) == 'fr' }}
   # Bouton appuyé : MIELLAT_IGNORE_, MIELLAT_KNOWN_ ou MIELLAT_CUSTOM_, puis l'adresse.
   pressed: "{{ trigger.event.data.action | default('') if trigger.id == 'button' else '' }}"
-  severity: "{{ data.severity | default('') }}"
+  people: !input people
+  night_start: !input night_start
+  night_end: !input night_end
+  # Personne à la maison, ou la nuit : une visite est plus suspecte.
+  watchful: >-
+    {% set time = now().strftime('%H:%M:%S') %}
+    {% set away = people | count > 0 and people | reject('is_state', 'home') | list | count == people | count %}
+    {% set night = night_start <= time < night_end if night_start <= night_end
+       else time >= night_start or time < night_end %}
+    {{ away or night }}
+  severity: >-
+    {% set given = data.severity | default('') %}
+    {{ {'low': 'high', 'high': 'critical'}.get(given, given) if watchful else given }}
   ip: "{{ pressed.split('_')[2] | default('') if pressed else data.ip | default('', true) }}"
   # Nom connu de Home Assistant pour cette adresse, si une intégration le fournit.
   device: >-
     {{ states.device_tracker | selectattr('attributes.ip', 'defined')
        | selectattr('attributes.ip', 'eq', ip) | map(attribute='name') | first | default('')
        if ip else '' }}
+  # Un réglage modifié ou un test ne déclenche jamais de réaction.
+  reacting: >-
+    {{ severity not in ['info', 'test'] and levels.get(severity, 0) >= levels[extra_minimum] }}
+  # État des lampes avant l'alerte. Il n'existe que pendant une réaction.
+  before: "scene.{{ this.entity_id.split('.')[1] }}_before"
+  # Les alertes d'un même appareil se remplacent : une seule notification, toujours à jour.
+  incident: "{{ data.incident | default({}, true) }}"
+  advice: "{{ data.advice | default('', true) }}"
   message: >-
     {{ data.message | default('') }}{{ ' (' ~ device ~ ')' if device else '' }}
 
@@ -190,22 +294,77 @@ actions:
               continue_on_error: true
               data:
                 title: "{{ data.title | default('Miellat') }}"
-                message: "{{ message }}"
+                message: "{{ message }}{{ '\n' ~ advice if advice else '' }}{{ '\n' ~ incident.text if incident.alerts | default(0) > 1 else '' }}"
+                data: >-
+                  {% set choices = [
+                    {'action': 'MIELLAT_IGNORE_' ~ ip, 'title': 'Ignorer 1 h' if french else 'Ignore for 1 h'},
+                    {'action': 'MIELLAT_KNOWN_' ~ ip, 'title': 'Toujours ignorer' if french else 'Always ignore'}
+                  ] + ([{'action': 'MIELLAT_CUSTOM_' ~ ip, 'title': button_title}] if button_title else [])
+                    if ip else [] %}
+                  {% set more = dict({'tag': 'miellat-' ~ incident.id} if incident else {},
+                    **({'image': '/api/camera_proxy/' ~ camera} if camera and reacting else {})) %}
+                  {{ dict({
+                    'channel': 'Miellat',
+                    'importance': 'high',
+                    'ttl': 0,
+                    'priority': 'high',
+                    'push': {'interruption-level': 'time-sensitive' if severity == 'critical' else 'active'},
+                    'actions': choices
+                  }, **more) }}
+      - condition: template
+        value_template: "{{ reacting }}"
+      # En parallèle : une enceinte débranchée ne retient ni la sirène ni vos actions.
+      - parallel:
+          - sequence: !input extra_actions
+          - sequence:
+              - condition: template
+                value_template: "{{ sirens | count > 0 }}"
+              - action: homeassistant.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: "{{ sirens }}"
+              - delay:
+                  seconds: !input reaction_seconds
+              - action: homeassistant.turn_off
+                continue_on_error: true
+                target:
+                  entity_id: "{{ sirens }}"
+          - sequence:
+              - condition: template
+                value_template: "{{ speakers | count > 0 and voice != '' }}"
+              - action: tts.speak
+                continue_on_error: true
+                target:
+                  entity_id: "{{ voice }}"
                 data:
-                  channel: Miellat
-                  importance: high
-                  ttl: 0
-                  priority: high
-                  push:
-                    interruption-level: "{{ 'time-sensitive' if severity == 'critical' else 'active' }}"
-                  actions: >-
-                    {{ [
-                      {'action': 'MIELLAT_IGNORE_' ~ ip, 'title': 'Ignorer 1 h' if french else 'Ignore for 1 h'},
-                      {'action': 'MIELLAT_KNOWN_' ~ ip, 'title': 'Toujours ignorer' if french else 'Always ignore'}
-                    ] + ([{'action': 'MIELLAT_CUSTOM_' ~ ip, 'title': button_title}]
-                      if button_title else []) if ip else [] }}
-      - if:
-          - condition: template
-            value_template: >-
-              {{ severity not in ['info', 'test'] and levels.get(severity, 0) >= levels[extra_minimum] }}
-        then: !input extra_actions
+                  media_player_entity_id: "{{ speakers }}"
+                  message: "{{ data.title }}. {{ device }}"
+          - sequence:
+              # Lampes déjà rouges : une seconde alerte ne doit pas retenir le rouge comme état normal.
+              - variables:
+                  seconds: !input reaction_seconds
+              - condition: template
+                value_template: >-
+                  {{ lights | count > 0 and (states[before] is none
+                     or (now() - states[before].last_updated).total_seconds() > seconds + 60) }}
+              - action: scene.create
+                data:
+                  scene_id: "{{ before.split('.')[1] }}"
+                  snapshot_entities: "{{ lights }}"
+              - action: light.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: "{{ lights }}"
+                data:
+                  rgb_color: [255, 0, 0]
+                  brightness_pct: 100
+              - delay:
+                  seconds: !input reaction_seconds
+              - action: scene.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: "{{ before }}"
+              - action: scene.delete
+                continue_on_error: true
+                target:
+                  entity_id: "{{ before }}"

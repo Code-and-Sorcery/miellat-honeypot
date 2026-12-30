@@ -20,14 +20,14 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/panneau-sombre.webp">
-    <img alt="Le panneau : dernière alerte, compteurs, alertes par jour, actions et dernières alertes" src="docs/images/panneau-clair.webp" width="820">
+    <img alt="L'accueil du panneau pendant une attaque : ce qui s'est passé, que faire, et le résumé des autres onglets" src="docs/images/panneau-clair.webp" width="820">
   </picture>
   <br><sub>Le panneau intégré, avec des données fictives.</sub>
 </p>
 
 ## Comment ça marche
 
-1. L'app ouvre de **faux services** sur votre réseau : NAS, FTP, Telnet, et neuf autres au choix.
+1. L'app ouvre de **faux services** sur votre réseau : NAS, FTP, Telnet, et vingt et un autres au choix.
 2. Un appareil infecté ou un intrus explore le réseau et **tombe dessus**.
 3. Vous recevez **une notification** avec l'adresse de l'appareil et ce qu'il a tenté.
 
@@ -41,7 +41,10 @@
 - **Simple à régler** : un guide en trois étapes, aucun ID à inventer ni fichier à modifier.
 - **En français et en anglais** : l'app suit la langue de Home Assistant.
 - **Alertes utiles** : trois niveaux de gravité, événements similaires regroupés, détection des
-  balayages et des attaques répétées.
+  balayages et des attaques répétées, et un conseil simple sur la marche à suivre.
+- **Mot de passe piège** : un faux mot de passe laissé en évidence. Qui s'en sert se trahit.
+- **Votre maison réagit** : lampes en rouge, sirène, annonce vocale, image de caméra. Choisissez vos
+  appareils dans une liste, quelle que soit leur marque.
 - **Vous gardez la main** : mettez les alertes en pause, coupez un leurre, ou ignorez un appareil en le
   choisissant par son nom, pour une heure ou pour toujours.
 - **Fait pour vos automatisations** : chaque alerte peut déclencher vos actions, un bouton à vous

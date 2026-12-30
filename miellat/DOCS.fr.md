@@ -13,7 +13,8 @@ Si l'app refuse de démarrer, un port est sans doute déjà pris : voir *Leurres
 
 ### 2. Recevoir les alertes
 
-Ouvrez le panneau et suivez le guide : importer l'automatisation, choisir votre téléphone, envoyer un
+Le panneau a cinq onglets : l'accueil, qui dit si tout est calme ou ce qui se passe, les alertes, les appareils,
+les pièges et les réglages. Ouvrez-le et suivez le guide : importer l'automatisation, choisir votre téléphone, envoyer un
 test. Il disparaît quand tout fonctionne. Aucun ID à inventer, aucun nom technique à taper.
 
 Cette unique automatisation prévient aussi quand le honeypot s'arrête (un honeypot en panne ressemble
@@ -62,19 +63,25 @@ Telnet le sont par défaut. Pour les autres, saisissez le port habituel :
 | Page web | 80 | Page de connexion et pages pièges (`/admin`, `/backup.zip`...) |
 | FTP, Telnet | 21, 23 | Fausse identification |
 | SSH | 22 | Déjà pris si l'app *Terminal & SSH* utilise ce port |
-| SMB | 445 | Déjà pris si l'app *Samba* est installée |
+| SMB | 445 | Relève l'utilisateur et l'ordinateur. Déjà pris si l'app *Samba* est installée |
 | MQTT | 1883 | Déjà pris si l'app *Mosquitto* est installée |
 | RDP, VNC | 3389, 5900 | Détection de connexion |
 | MySQL, Redis | 3306, 6379 | Détection de connexion |
 | Imprimante, caméra RTSP | 9100, 554 | Détection de connexion |
+| PostgreSQL, MongoDB, Elasticsearch | 5432, 27017, 9200 | Bases de données |
+| Docker | 2375 | Toute tentative de prise de contrôle est critique |
+| SMTP, SIP | 25, 5060 | Serveur de courrier, téléphonie |
+| Modbus | 502 | Automates et onduleurs |
+| SNMP, TFTP, NTP | 161, 69, 123 (UDP) | Ne répondent jamais : l'adresse d'un message UDP peut être imitée |
+| Sur mesure 1 et 2 | Au choix | Textes à écrire dans *Leurres sur mesure* |
 
 ## Gravité des alertes
 
 | Niveau | Quand |
 |---|---|
 | `low` | Simple connexion à un leurre |
-| `high` | Tentative d'identification ou page piège consultée |
-| `critical` | 5 tentatives en une minute, ou 3 leurres touchés en une minute |
+| `high` | Tentative d'identification, page piège, outil d'attaque, ou 3 leurres touchés en une journée |
+| `critical` | 5 tentatives en une minute, 3 leurres en une minute, attaque web, piège utilisé, ou même identifiant depuis plusieurs appareils |
 
 Les événements similaires d'une même adresse sont regroupés pendant 5 minutes (réglable). Une gravité
 plus forte déclenche toujours une nouvelle alerte.
@@ -87,14 +94,55 @@ ignorer : c'est utile si l'un de vos appareils, un scanner réseau par exemple, 
 | Depuis | Comment | Durée |
 |---|---|---|
 | Une notification | *Ignorer 1 h* ou *Toujours ignorer* | Au choix |
-| Le panneau, *Dernières alertes* | **Ignorer** sur l'alerte | 1 h ou toujours |
-| Le panneau, *Appareils ignorés* | **Ajouter**, choisi par son nom ou son adresse | De 1 h à 7 jours, ou toujours |
+| Le panneau, *Alertes* ou *Appareils* | **Ignorer** dans l'alerte dépliée ou sur la fiche | De 1 h à 7 jours, ou toujours |
+| Le panneau, *Appareils* | **Ignorer un appareil**, choisi par son nom ou son adresse | De 1 h à 7 jours, ou toujours |
 | L'onglet Configuration | *Adresses ignorées* | Tant que l'adresse y figure |
 
 Les noms viennent des intégrations de Home Assistant, celle de votre routeur par exemple. Sans elles, tapez
 l'adresse IP. Une durée limitée s'arrête aussi au redémarrage de l'app. Dans le panneau, **Réactiver** annule. L'app
 retient l'**adresse**, pas l'appareil : réservez-lui une adresse fixe dans votre routeur avant de
 l'ignorer pour toujours.
+
+## Mot de passe piège
+
+Les pages `/passwords.txt`, `/.env` et `/config.json` du leurre web montrent un faux mot de passe, inventé
+pour votre seule installation. Il n'ouvre rien. Si quelqu'un l'essaie sur un leurre, c'est qu'il a cherché,
+lu, puis agi : l'alerte est critique, et quasiment jamais fausse.
+
+## Quand un intrus « entre »
+
+Après trois essais, ou avec un mot de passe piège, FTP et Telnet font croire à l'intrus qu'il a réussi. Il voit
+de faux fichiers et un faux terminal. **Rien n'est jamais exécuté** : chaque réponse est un texte écrit
+d'avance. Vous recevez une alerte *Intrus dans un leurre*, puis *Installation tentée* s'il essaie de télécharger
+quelque chose. Sa fiche, dans l'onglet **Appareils**, montre ce qu'il a tapé, sans les mots de passe.
+
+Pour envoyer un fichier par FTP, l'app se connecte à l'appareil qui le demande, jamais à un autre. Le réglage
+**Laisser entrer les intrus** désactive tout cela.
+
+## Nuit et absence
+
+Dans les **Options** de l'automatisation, indiquez les personnes de la maison ou les heures de nuit. Quand tout
+le monde est absent, ou la nuit, chaque alerte monte d'un cran : une simple connexion devient `high`, une
+tentative d'identification `critical`. Cela vaut pour la notification et les réactions, pas pour le panneau.
+
+## Pièges à semer
+
+Dans le panneau, onglet **Pièges**, donnez un nom à l'endroit choisi : l'app crée un lien et un mot de passe
+uniques. Laissez l'un ou l'autre dans une note, un e-mail ou un dossier partagé. Si quelqu'un ouvre le lien ou
+essaie le mot de passe sur un leurre, vous savez **où** il l'a trouvé. Des fichiers prêts à déposer et un QR
+code à imprimer sont proposés sous chaque piège. Le lien demande que le leurre web
+utilise le port 80, et ne fonctionne que depuis votre réseau.
+
+## Réactions
+
+Dans l'automatisation **Miellat**, ouvrez **Réactions** et choisissez dans les listes : lampes à passer en
+rouge, sirène ou prise, enceintes qui annoncent l'alerte, caméra dont l'image accompagne la notification.
+Tout s'arrête au bout de 30 secondes (réglable), et les lampes reprennent leur état. Un simple test ne les
+déclenche jamais.
+
+Si votre automatisation date d'avant la version 0.8, réimportez d'abord le blueprint (menu de *Miellat*
+dans la liste des blueprints) : vos réglages sont conservés. Si Home Assistant redémarre pendant une
+réaction, les lampes peuvent rester rouges.
 
 ## Automatiser
 
@@ -106,6 +154,12 @@ options du blueprint **Miellat** (*Actions en plus*, *Bouton à vous*). Pour all
 Une **pause** ne garde aucune trace de ce qui se passe, et s'arrête au redémarrage de l'app. Un leurre
 **coupé** le reste ; son port accepte encore les connexions, mais raccroche aussitôt.
 
+## Historique scellé
+
+Chaque alerte porte une empreinte calculée à partir de toutes les précédentes. Modifier ou retirer une alerte
+rompt la chaîne, et la ligne *Historique* des **Réglages** du panneau le signale. Quelqu'un qui contrôle entièrement la machine
+pourrait recalculer la chaîne : pour une vraie preuve, envoyez aussi les alertes à un serveur syslog.
+
 ## Réglages utiles
 
 Les réglages rares sont masqués : activez **Afficher les options de configuration facultatives
@@ -115,8 +169,12 @@ inutilisées** dans l'onglet **Configuration**.
   autres langues que le français. Choisissez `fr` ou `en` pour l'imposer.
 - **Adresses ignorées** : pour un scanner réseau à vous, par exemple. Restez précis : tout ce qui est
   ignoré devient invisible.
+- **Ralentir les intrus** : activé par défaut. Après quelques actions, les leurres font attendre un appareil
+  jusqu'à 5 secondes avant chaque réponse. Les appareils ignorés ne sont pas concernés.
+- **Serveur syslog** : envoie aussi chaque alerte, en UDP, à un serveur de journaux.
+- **Leurres sur mesure** : deux leurres dont vous écrivez l'accueil et la réponse. Donnez-leur ensuite un port.
 - **Page web personnalisée** : placez un fichier `index.html` (256 Ko au plus) dans le dossier de
-  configuration de l'app. Le champ d'identifiant du formulaire doit s'appeler `username`.
+  configuration de l'app. Le champ d'identifiant du formulaire doit s'appeler `username`, celui du mot de passe `password`.
 - **URL de Home Assistant** : à changer si vous n'utilisez pas le port 8123. Les adresses `https://`
   ne sont pas prises en charge ; dans ce cas, utilisez les entités MQTT.
 

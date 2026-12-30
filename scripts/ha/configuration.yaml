@@ -1,4 +1,6 @@
 default_config:
+# Lights, siren, speakers, camera and voice for the reactions.
+demo:
 http:
   server_port: 8123
 rest_command:

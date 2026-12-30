@@ -12,6 +12,9 @@ sections:
         entity: binary_sensor.miellat_running
         name: État
       - type: tile
+        entity: sensor.miellat_threat
+        name: Niveau de menace
+      - type: tile
         entity: sensor.miellat_last_severity
         name: Dernière gravité
       - type: tile

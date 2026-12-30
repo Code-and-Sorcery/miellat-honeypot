@@ -48,6 +48,19 @@ async fn pages() {
     let (_, body) = ask(address, "GET /alerts HTTP/1.1\r\n\r\n").await;
     let alerts: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(alerts[0]["ip"], "10.0.0.1");
+    for (file, kind) in [
+        ("miellat.csv", "text/csv"),
+        ("miellat.json", "application/json"),
+    ] {
+        let (head, body) = ask(address, &format!("GET /{file} HTTP/1.1\r\n\r\n")).await;
+        assert!(head.contains(kind) && body.contains("10.0.0.1"));
+    }
+    let (_, body) = ask(address, "GET /devices HTTP/1.1\r\n\r\n").await;
+    let devices: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(
+        (&devices[0]["ip"], &devices[0]["alerts"]),
+        (&"10.0.0.1".into(), &1.into())
+    );
     let (head, _) = ask(address, "GET /other HTTP/1.1\r\n\r\n").await;
     assert!(head.starts_with("HTTP/1.1 404"));
 }

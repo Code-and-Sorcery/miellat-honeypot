@@ -1,8 +1,11 @@
 //! Central point: every observation goes in, alerts go out.
 
+use crate::clues::Tool;
 use crate::config::{Network, Options};
-use crate::event::{Event, Kind, Lang, Service, iso8601, text, unix_now};
-use crate::state::State;
+use crate::event::{
+    Event, Incident, Kind, Lang, Service, Severity, iso8601, printable, sanitize, text, unix_now,
+};
+use crate::state::{Session, State, Trap};
 use crate::tracker::Tracker;
 use rumqttc::{AsyncClient, QoS};
 use serde::Deserialize;
@@ -10,7 +13,7 @@ use serde_json::{Value, json};
 use std::cmp::Reverse;
 use std::collections::{HashMap, VecDeque};
 use std::io::Read;
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -21,6 +24,9 @@ const MAX_CONNECTIONS: usize = 64;
 const MAX_CONNECTIONS_PER_IP: usize = 8;
 const MAX_QUEUE: usize = 200;
 const MAX_MUTED: usize = 256;
+const MAX_TRAPS: usize = 50;
+/// Trap pages that show a fake password.
+pub const BAITS: [&str; 3] = ["/passwords.txt", "/.env", "/config.json"];
 /// In minutes. A longer pause would be forgotten: decoys can be turned off instead.
 const MAX_PAUSE: u64 = 24 * 60;
 /// Fewer than what the MQTT client and the automation can take at once.
@@ -89,9 +95,27 @@ enum Command {
     Language {
         language: Lang,
     },
+    /// Creates a link and a password to leave somewhere.
+    Trap {
+        name: String,
+    },
+    Untrap {
+        name: String,
+    },
     Received {
         id: u64,
     },
+}
+
+/// Without a new alert for this long, the next one starts another incident.
+const INCIDENT: Duration = Duration::from_secs(30 * 60);
+
+struct Current {
+    id: u64,
+    start: Instant,
+    last: Instant,
+    alerts: u32,
+    kinds: Vec<Kind>,
 }
 
 struct Waiting {
@@ -116,6 +140,13 @@ pub struct Hub {
     state_path: PathBuf,
     webhook: bool,
     heartbeat: bool,
+    slow_down: bool,
+    syslog: Option<UdpSocket>,
+    /// Our own connections, which check that the decoys still answer.
+    own: Mutex<Vec<SocketAddr>>,
+    broken: Mutex<Vec<Service>>,
+    incidents: Mutex<HashMap<IpAddr, Current>>,
+    open_decoys: bool,
     queue: Mutex<VecDeque<Event>>,
     pub queued: Notify,
     pub mqtt: OnceLock<AsyncClient>,
@@ -128,6 +159,24 @@ pub struct Hub {
 /// A poisoned lock only means another connection panicked: the data is still usable.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A server that does not exist must not prevent the app from starting.
+fn syslog(server: &str) -> std::io::Result<UdpSocket> {
+    let socket = UdpSocket::bind("0.0.0.0:0")?;
+    socket.set_nonblocking(true)?;
+    if server.contains(':') {
+        socket.connect(server)?;
+    } else {
+        socket.connect((server, 514))?;
+    }
+    Ok(socket)
+}
+
+fn random_hex(bytes: usize) -> std::io::Result<String> {
+    let mut random = vec![0; bytes];
+    std::fs::File::open("/dev/urandom")?.read_exact(&mut random)?;
+    Ok(random.iter().map(|b| format!("{b:02x}")).collect())
 }
 
 /// Frees the connection slot when the connection ends, however it ends.
@@ -146,7 +195,20 @@ impl Drop for Slot {
 
 impl Hub {
     pub fn new(options: &Options, state_path: PathBuf) -> Result<Self, String> {
-        Ok(Hub {
+        let mut state = State::load(&state_path);
+        let new = state.baits.is_empty();
+        if new {
+            for page in BAITS {
+                let bait = format!("Bkp-{}", random_hex(5).map_err(text)?);
+                state.baits.insert(page.into(), bait);
+            }
+        }
+        let server = options.syslog_server.as_deref().filter(|s| !s.is_empty());
+        let syslog = server.and_then(|server| {
+            let socket = syslog(server);
+            socket.map_err(|e| eprintln!("syslog disabled: {e}")).ok()
+        });
+        let hub = Hub {
             forced: options.language,
             ignored: options.networks()?,
             configured: options.ignored_ips.clone(),
@@ -155,17 +217,90 @@ impl Hub {
             published: Mutex::default(),
             tracker: Mutex::new(Tracker::new(Duration::from_secs(options.cooldown_seconds))),
             connections: Mutex::default(),
-            state: Mutex::new(State::load(&state_path)),
+            state: Mutex::new(state),
             state_path,
             webhook: options.webhook_id.is_some(),
             heartbeat: options.heartbeat_webhook_id.is_some(),
+            slow_down: options.slow_down,
+            syslog,
+            own: Mutex::default(),
+            broken: Mutex::default(),
+            incidents: Mutex::default(),
+            open_decoys: options.open_decoys,
             queue: Mutex::default(),
             queued: Notify::new(),
             mqtt: OnceLock::new(),
             online: AtomicBool::new(false),
             waiting: Mutex::default(),
             last_id: AtomicU64::new(0),
+        };
+        // Kept at once: a password read before a restart must still be known after it.
+        if new {
+            hub.save();
+        }
+        Ok(hub)
+    }
+
+    /// Fake password of a trap page.
+    pub fn bait(&self, page: &str) -> Option<String> {
+        lock(&self.state).baits.get(page).cloned()
+    }
+
+    /// Where this password was found, when it is one of ours.
+    pub fn stolen(&self, password: &str) -> Option<String> {
+        let state = lock(&self.state);
+        let pages = state.baits.iter().find(|(_, bait)| *bait == password);
+        let mut traps = state.traps.iter();
+        pages.map(|(page, _)| page.clone()).or_else(|| {
+            let trap = traps.find(|(_, trap)| trap.password == password);
+            trap.map(|(name, _)| name.clone())
         })
+    }
+
+    /// Name of the trap this link belongs to.
+    pub fn trap(&self, token: &str) -> Option<String> {
+        let state = lock(&self.state);
+        let trap = state.traps.iter().find(|(_, trap)| trap.token == token);
+        trap.map(|(name, _)| name.clone())
+    }
+
+    pub fn add_own(&self, address: SocketAddr) {
+        lock(&self.own).push(address);
+    }
+
+    /// True once for each of our own connections.
+    pub fn is_own(&self, address: SocketAddr) -> bool {
+        let mut own = lock(&self.own);
+        let before = own.len();
+        own.retain(|other| *other != address);
+        own.len() < before
+    }
+
+    /// Result of the regular check. The phone is told once.
+    pub fn set_broken(&self, broken: Vec<Service>) {
+        let before = std::mem::replace(&mut *lock(&self.broken), broken.clone());
+        if broken.is_empty() || broken == before {
+            return;
+        }
+        let names: Vec<_> = broken.iter().map(|s| s.key().to_uppercase()).collect();
+        let names = Some(names.join(", "));
+        self.send(Event::new(
+            Kind::Fault,
+            None,
+            None,
+            None,
+            names,
+            0,
+            self.lang(),
+        ));
+    }
+
+    /// Seconds to wait before each answer to this device.
+    pub fn slowness(&self, ip: IpAddr) -> u32 {
+        if !self.slow_down || self.paused().is_some() || self.is_ignored(ip) {
+            return 0;
+        }
+        lock(&self.tracker).slowness(ip)
     }
 
     pub fn lang(&self) -> Lang {
@@ -242,6 +377,7 @@ impl Hub {
         summary["api"] = API.into();
         summary["language"] = json!(self.lang());
         summary["ignored"] = ignored.into();
+        summary["broken"] = json!(*lock(&self.broken));
         summary["paused_until"] = self.paused().map(date).into();
         summary
     }
@@ -257,16 +393,100 @@ impl Hub {
         if self.paused().is_some() || self.is_ignored(ip) {
             return;
         }
-        let alerts = lock(&self.tracker).observe(Instant::now(), ip, service, kind);
+        let mut tracker = lock(&self.tracker);
+        let mut alerts = tracker.observe(Instant::now(), ip, service, kind);
+        if matches!(kind, Kind::LoginAttempt | Kind::BaitLogin)
+            && let Some(name) = &username
+            && tracker.spreads(Instant::now(), ip, name)
+        {
+            alerts.push((Kind::Spread, Some(service), 0));
+        }
+        let tool = tracker.tool(ip);
+        drop(tracker);
+        // Grouped events send nothing, but the threat is still there.
+        lock(&self.state).touched = Some(unix_now());
         for (kind, service, grouped) in alerts {
             // A scan covers several services: a username would be misleading.
             let (user, detail) = match kind {
-                Kind::PortScan => (None, None),
+                Kind::PortScan | Kind::SlowScan => (None, None),
                 _ => (username.clone(), detail.clone()),
             };
             let event = Event::new(kind, service, Some(ip), user, detail, grouped, self.lang());
-            lock(&self.state).record(unix_now(), &event);
+            let returning = lock(&self.state).visit(unix_now(), ip);
+            let mut event = event.enrich(tool, returning, self.lang());
+            event.incident = Some(self.incident(ip, event.kind));
+            let mut state = lock(&self.state);
+            state.seal(&mut event);
+            state.record(unix_now(), &event);
+            drop(state);
             self.send(event);
+        }
+    }
+
+    /// Adds an alert to the current incident of a device, or starts one.
+    fn incident(&self, ip: IpAddr, kind: Kind) -> Incident {
+        let now = Instant::now();
+        let mut incidents = lock(&self.incidents);
+        incidents.retain(|_, current| now - current.last < INCIDENT);
+        let current = incidents.entry(ip).or_insert_with(|| {
+            let mut state = lock(&self.state);
+            state.incidents += 1;
+            Current {
+                id: state.incidents,
+                start: now,
+                last: now,
+                alerts: 0,
+                kinds: Vec::new(),
+            }
+        });
+        current.last = now;
+        current.alerts += 1;
+        if !current.kinds.contains(&kind) {
+            current.kinds.push(kind);
+        }
+        let lang = self.lang();
+        let kinds: Vec<_> = current.kinds.iter().map(|kind| kind.name(lang)).collect();
+        let (alerts, minutes) = (current.alerts, (now - current.start).as_secs().div_ceil(60));
+        let kinds = kinds.join(", ");
+        Incident {
+            id: current.id,
+            alerts,
+            text: if lang == Lang::Fr {
+                format!("{alerts} alertes en {} min : {kinds}", minutes.max(1))
+            } else {
+                format!("{alerts} alerts in {} min: {kinds}", minutes.max(1))
+            },
+        }
+    }
+
+    /// True when a decoy may pretend to open.
+    pub fn lets_in(&self) -> bool {
+        self.open_decoys
+    }
+
+    /// Keeps what a visitor typed, for the page of the device.
+    pub fn keep(&self, ip: IpAddr, service: Service, lines: &[String]) {
+        if lines.is_empty() || self.paused().is_some() || self.is_ignored(ip) {
+            return;
+        }
+        let session = Session {
+            ip,
+            service,
+            at: unix_now(),
+            lines: lines.iter().map(|line| printable(line)).collect(),
+        };
+        lock(&self.state).keep(session);
+    }
+
+    pub fn devices(&self) -> Value {
+        lock(&self.state).devices()
+    }
+
+    /// Remembers the software of a device, and reports it when it is made to attack.
+    pub fn recognize(&self, ip: IpAddr, service: Service, tool: Tool) {
+        lock(&self.tracker).recognize(ip, tool.name);
+        if tool.hostile {
+            self.observe(ip, service, Kind::Tool, None, Some(tool.name.into()));
         }
     }
 
@@ -291,6 +511,18 @@ impl Hub {
                 .is_err()
         {
             eprintln!("MQTT queue is full, event not sent there");
+        }
+        if let Some(syslog) = &self.syslog {
+            // Facility 4, security. A lost message is not worth waiting for.
+            let level = match event.severity {
+                Severity::Critical => 2,
+                Severity::High => 4,
+                Severity::Low => 5,
+                Severity::Info | Severity::Test => 6,
+            };
+            let (date, json) = (&event.timestamp, json!(event));
+            let line = format!("<{}>1 {date} miellat miellat - - - {json}", 4 * 8 + level);
+            let _ = syslog.send(line.as_bytes());
         }
         self.notify(&event);
         self.publish_state();
@@ -347,12 +579,9 @@ impl Hub {
         if self.webhooks().is_some() {
             return Ok(());
         }
-        let mut random = [0; 32];
-        std::fs::File::open("/dev/urandom")?.read_exact(&mut random)?;
-        let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
         let ids = [
-            format!("miellat-{}", hex(&random[..16])),
-            format!("miellat-life-{}", hex(&random[16..])),
+            format!("miellat-{}", random_hex(16)?),
+            format!("miellat-life-{}", random_hex(16)?),
         ];
         lock(&self.state).webhooks = Some(ids);
         self.save();
@@ -402,6 +631,10 @@ impl Hub {
         }
     }
 
+    pub fn csv(&self) -> String {
+        lock(&self.state).csv()
+    }
+
     pub fn alerts(&self) -> Value {
         lock(&self.state).alerts()
     }
@@ -435,6 +668,8 @@ impl Hub {
             "linked": state.linked,
             "late": late,
             "webhooks": state.webhooks,
+            "traps": state.traps,
+            "intact": state.intact(),
         })
     }
 
@@ -550,6 +785,36 @@ impl Hub {
                         format!("Decoy {name} turned off (MQTT command)."),
                     );
                 }
+            }
+            Command::Trap { name } => {
+                let name = sanitize(&name).ok_or("a trap needs a name")?;
+                let mut state = lock(&self.state);
+                if state.traps.contains_key(&name) {
+                    return Err("this trap already exists".into());
+                }
+                if state.traps.len() >= MAX_TRAPS {
+                    return Err("too many traps".into());
+                }
+                let token = random_hex(6).map_err(text)?;
+                let password = format!("Bkp-{}", random_hex(5).map_err(text)?);
+                println!("trap created: {name}");
+                let trap = Trap {
+                    token,
+                    password,
+                    created: unix_now(),
+                    used: None,
+                };
+                state.traps.insert(name, trap);
+            }
+            Command::Untrap { name } => {
+                if lock(&self.state).traps.remove(&name).is_none() {
+                    return Err("unknown trap".into());
+                }
+                println!("trap removed: {name}");
+                announce(
+                    format!("Piège « {name} » supprimé (commande MQTT)."),
+                    format!("Trap \"{name}\" removed (MQTT command)."),
+                );
             }
             Command::Language { language } => {
                 lock(&self.state).language = Some(language);

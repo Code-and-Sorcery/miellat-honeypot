@@ -4,7 +4,7 @@ configuration:
     description: "auto : la langue de Home Assistant, lue à l'ouverture du panneau. L'anglais sert pour les autres langues."
   profile:
     name: "Profil du leurre"
-    description: "Ce que l'appareil prétend être : un NAS, une caméra ou une imprimante."
+    description: "Ce que l'appareil prétend être : un NAS, une caméra, une imprimante, un routeur (router) ou une box domotique (hub)."
   webhook_id:
     name: "ID du webhook d'alerte"
     description: "Sans MQTT seulement. Même ID que dans l'automatisation « Miellat - Alerte ». À garder secret."
@@ -26,6 +26,18 @@ configuration:
   test_on_start:
     name: "Test au démarrage"
     description: "Envoie une alerte de test à chaque démarrage de l'app."
+  slow_down:
+    name: "Ralentir les intrus"
+    description: "Activé par défaut : plus un appareil insiste, plus les leurres mettent de temps à lui répondre."
+  open_decoys:
+    name: "Laisser entrer les intrus"
+    description: "Activé par défaut : après quelques essais, FTP et Telnet font croire à l'intrus qu'il est entré, pour voir ce qu'il cherche."
+  syslog_server:
+    name: "Serveur syslog"
+    description: "Facultatif. Adresse, ou adresse:port, d'un serveur qui reçoit aussi chaque alerte (UDP, port 514 par défaut)."
+  custom_decoys:
+    name: "Leurres sur mesure"
+    description: "Deux au plus, dans l'ordre des ports 7001 et 7002. banner : envoyé à la connexion. answer : envoyé ensuite. \\r\\n pour un retour à la ligne."
 network:
   8080/tcp: "Leurre : page web (HTTP). Port habituel : 80"
   2121/tcp: "Leurre : FTP. Port habituel : 21"
@@ -39,3 +51,15 @@ network:
   1884/tcp: "Leurre : MQTT. Port habituel : 1883"
   9101/tcp: "Leurre : imprimante. Port habituel : 9100"
   8554/tcp: "Leurre : caméra RTSP. Port habituel : 554"
+  5433/tcp: "Leurre : PostgreSQL. Port habituel : 5432"
+  27018/tcp: "Leurre : MongoDB. Port habituel : 27017"
+  9201/tcp: "Leurre : Elasticsearch. Port habituel : 9200"
+  2376/tcp: "Leurre : Docker. Port habituel : 2375"
+  2525/tcp: "Leurre : SMTP. Port habituel : 25"
+  5061/tcp: "Leurre : SIP. Port habituel : 5060"
+  5020/tcp: "Leurre : Modbus. Port habituel : 502"
+  7001/tcp: "Leurre sur mesure 1"
+  7002/tcp: "Leurre sur mesure 2"
+  1161/udp: "Leurre : SNMP (UDP). Port habituel : 161"
+  6969/udp: "Leurre : TFTP (UDP). Port habituel : 69"
+  1230/udp: "Leurre : NTP (UDP). Port habituel : 123"

@@ -13,7 +13,8 @@ If the app refuses to start, a port is probably taken: see *Decoys* below.
 
 ### 2. Get alerts
 
-Open the panel and follow the guide: import the automation, choose your phone, send a test. It
+The panel has five tabs: home, which tells whether all is quiet or what is going on, alerts, devices, traps
+and settings. Open it and follow the guide: import the automation, choose your phone, send a test. It
 disappears once everything works. No ID to make up, no technical name to type.
 
 This single automation also tells you when the honeypot stops (a broken honeypot looks like a healthy
@@ -62,19 +63,25 @@ on by default. For the others, enter the usual port:
 | Web page | 80 | Login page and trap pages (`/admin`, `/backup.zip`...) |
 | FTP, Telnet | 21, 23 | Fake login |
 | SSH | 22 | Taken if the *Terminal & SSH* app uses this port |
-| SMB | 445 | Taken if the *Samba* app is installed |
+| SMB | 445 | Reads the user and the computer. Taken if the *Samba* app is installed |
 | MQTT | 1883 | Taken if the *Mosquitto* app is installed |
 | RDP, VNC | 3389, 5900 | Detects connections |
 | MySQL, Redis | 3306, 6379 | Detects connections |
 | Printer, RTSP camera | 9100, 554 | Detects connections |
+| PostgreSQL, MongoDB, Elasticsearch | 5432, 27017, 9200 | Databases |
+| Docker | 2375 | Any attempt to take control is critical |
+| SMTP, SIP | 25, 5060 | Mail server, telephony |
+| Modbus | 502 | Industrial controllers and solar inverters |
+| SNMP, TFTP, NTP | 161, 69, 123 (UDP) | Never answer: the address of a UDP message can be forged |
+| Custom 1 and 2 | Your choice | Texts to write in *Custom decoys* |
 
 ## Severity of alerts
 
 | Level | When |
 |---|---|
 | `low` | Simple connection to a decoy |
-| `high` | Login attempt or trap page requested |
-| `critical` | 5 attempts in one minute, or 3 decoys touched in one minute |
+| `high` | Login attempt, trap page, attack tool, or 3 decoys touched in a day |
+| `critical` | 5 attempts or 3 decoys in one minute, web attack, trap used, or same username from several devices |
 
 Similar events from the same address are grouped for 5 minutes (can be changed). A higher severity
 always raises a new alert.
@@ -87,14 +94,53 @@ helps when one of your devices, a network scanner for example, gives false alert
 | From | How | How long |
 |---|---|---|
 | A notification | *Ignore for 1 h* or *Always ignore* | Your choice |
-| The panel, *Latest alerts* | **Ignore** on the alert | 1 h or always |
-| The panel, *Ignored devices* | **Add**, chosen by name or address | From 1 h to 7 days, or always |
+| The panel, *Alerts* or *Devices* | **Ignore** in the unfolded alert or on the device page | From 1 h to 7 days, or always |
+| The panel, *Devices* | **Ignore a device**, chosen by name or address | From 1 h to 7 days, or always |
 | The Configuration tab | *Ignored addresses* | As long as the address is there |
 
 Names come from the integrations of Home Assistant, such as the one of your router. Without them, type
 the IP address. A limited time also ends when the app restarts. In the panel, **Alert again** undoes
 it. The app remembers the **address**, not the device: give it a fixed address in your router before
 ignoring it for good.
+
+## Trap password
+
+The pages `/passwords.txt`, `/.env` and `/config.json` of the web decoy show a fake password, made up for your
+home alone. It opens nothing. If someone tries it on a decoy, they have searched, read, then acted: the
+alert is critical, and practically never false.
+
+## When an intruder "gets in"
+
+After three tries, or with a trap password, FTP and Telnet make intruders believe they succeeded. They see fake
+files and a fake terminal. **Nothing is ever run**: every answer is a text written beforehand. You get an
+*Intruder inside a decoy* alert, then *Installation attempted* if they try to download something. Their page, in
+the **Devices** tab, shows what they typed, without the passwords.
+
+To send a file over FTP, the app connects to the device that asks for it, never to another one. The **Let
+intruders in** option turns all this off.
+
+## Night and absence
+
+In the **Options** of the automation, give the people of the house or the hours of the night. When everyone is
+away, or at night, every alert is one level more severe: a simple connection becomes `high`, a login attempt
+`critical`. This applies to the notification and the reactions, not to the panel.
+
+## Traps to sow
+
+In the panel, **Traps** tab, name the place you choose: the app creates a unique link and password. Leave
+either in a note, an email or a shared folder. If someone opens the link or tries the password on a decoy, you
+know **where** they found it. Files ready to drop and a QR code to print are offered under each trap. The link needs the web decoy to use port 80, and only works from your network.
+
+## Reactions
+
+In the **Miellat** automation, open **Reactions** and pick from the lists: lights to turn red, siren or
+plug, speakers that announce the alert, camera whose picture comes with the notification. Everything
+stops after 30 seconds (adjustable), and the lights go back to their state. A simple test never triggers
+them.
+
+If your automation is older than version 0.8, import the blueprint again first (menu of *Miellat* in the
+list of blueprints): your settings are kept. Restarting Home Assistant during a reaction can leave the
+lights red.
 
 ## Automate
 
@@ -106,6 +152,12 @@ the **Miellat** blueprint (*Extra actions*, *Your own button*). To go further:
 A **pause** keeps no trace of what happens, and ends when the app restarts. A decoy that is **turned
 off** stays off; its port still accepts connections, but hangs up at once.
 
+## Sealed history
+
+Every alert carries a fingerprint computed from all those before it. Changing or removing an alert breaks the
+chain, and the *History* line in the **Settings** of the panel says so. Someone in full control of the machine could compute the
+chain again: for real evidence, also send the alerts to a syslog server.
+
 ## Useful settings
 
 Rare settings are hidden: turn on **Show unused optional configuration options** in the
@@ -115,8 +167,12 @@ Rare settings are hidden: turn on **Show unused optional configuration options**
   languages than French. Choose `en` or `fr` to force it.
 - **Ignored addresses**: for a network scanner of yours, for example. Be precise: whatever is ignored
   becomes invisible.
+- **Slow down intruders**: on by default. After a few actions, the decoys make a device wait up to
+  5 seconds before each answer. Ignored devices are not concerned.
+- **Syslog server**: also sends every alert, over UDP, to a log server.
+- **Custom decoys**: two decoys whose greeting and answer you write. Then give them a port.
 - **Custom web page**: put an `index.html` file (256 KB at most) in the configuration folder of the
-  app. The username field of the form must be named `username`.
+  app. The username field of the form must be named `username`, and the password one `password`.
 - **Home Assistant URL**: change it if you do not use port 8123. `https://` addresses are not
   supported; in that case, use the MQTT entities.
 

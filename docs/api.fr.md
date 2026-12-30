@@ -23,9 +23,9 @@ L'entité `event.miellat_alert` porte les mêmes champs que `miellat/event`.
 
 | Champ | Contenu |
 |---|---|
-| `event_type` | `connection`, `login_attempt`, `trap_path`, `brute_force`, `port_scan`, `setting` ou `test` |
-| `severity` | `low`, `high`, `critical`, `info` (réglage modifié) ou `test` |
-| `service` | Le leurre : `http`, `ftp`, `telnet`, `ssh`, `smb`, `rdp`, `vnc`, `mysql`, `redis`, `mqtt`, `printer`, `rtsp`, ou `null` |
+| `event_type` | `connection`, `login_attempt`, `trap_path`, `brute_force`, `port_scan`, `bait_login` (mot de passe piège utilisé), `trap_link` (lien piège ouvert), `intrusion` (un intrus croit être entré), `malware` (installation tentée), `tool` (outil d'attaque reconnu), `web_attack`, `slow_scan` (exploration sur une journée), `spread` (même identifiant depuis plusieurs appareils), `fault` (leurre en panne), `setting` ou `test` |
+| `severity` | `low`, `high`, `critical`, `info` (réglage modifié, leurre en panne) ou `test` |
+| `service` | Le leurre : `http`, `ftp`, `telnet`, `ssh`, `smb`, `rdp`, `vnc`, `mysql`, `redis`, `mqtt`, `printer`, `rtsp`, `postgres`, `mongodb`, `elastic`, `docker`, `smtp`, `sip`, `modbus`, `custom1`, `custom2`, `snmp`, `tftp`, `ntp`, ou `null` |
 | `ip` | Adresse de l'appareil, ou `null` |
 | `username` | Identifiant essayé, ou `null`. Le mot de passe n'est jamais gardé |
 | `detail` | Précision, comme la page demandée, ou `null` |
@@ -33,6 +33,12 @@ L'entité `event.miellat_alert` porte les mêmes champs que `miellat/event`.
 | `masked` | `true` si l'adresse est interne à Home Assistant : la vraie est peut-être masquée |
 | `timestamp` | Date et heure, en UTC |
 | `title`, `message` | Textes prêts à afficher |
+| `advice` | Conseil prêt à afficher, ou `null` |
+| `tool` | Logiciel reconnu sur cet appareil, comme `Nmap` ou `curl`, ou `null` |
+| `returning` | `true` si l'appareil a déjà été signalé pour un fait grave : la gravité monte d'un cran |
+| `incident` | `id`, nombre d'`alerts` et `text` résumant les alertes du même appareil, tant que 30 minutes ne les séparent pas |
+| `seal` | Empreinte SHA-256 de cette alerte et de toutes les précédentes. Gardée ailleurs, elle prouve que l'historique n'a pas changé |
+| `technique` | Technique MITRE ATT&CK, comme `T1046`, ou `null` |
 
 `username` et `detail` viennent de l'attaquant. Ils sont nettoyés, mais ne les utilisez jamais dans une
 commande système. Filtrez toujours sur `severity`, sinon un simple test déclenchera votre sirène.
@@ -51,6 +57,8 @@ commande système. Filtrez toujours sur `severity`, sinon un simple test déclen
 | `{"action": "pause", "minutes": 60}` | Suspend toutes les alertes, 24 h au plus |
 | `{"action": "resume"}` | Met fin à la pause |
 | `{"action": "decoy", "service": "ftp", "on": false}` | Coupe un leurre, ou le remet avec `true` |
+| `{"action": "trap", "name": "Note sur le NAS"}` | Crée un piège, visible dans le panneau |
+| `{"action": "untrap", "name": "Note sur le NAS"}` | Supprime un piège |
 | `{"action": "clear"}` | Efface les alertes et les compteurs, définitivement |
 
 Une durée hors limites est ramenée à la plus proche. Les adresses du réglage *Adresses ignorées* ne se
@@ -69,8 +77,8 @@ Si `ok` vaut `false`, `error` dit pourquoi, en anglais.
 
 ### Ce qui prévient le téléphone
 
-Quiconque accède à votre serveur MQTT peut envoyer ces commandes. Une pause, un leurre coupé et un
-effacement envoient donc une alerte `setting`, que le blueprint transmet quelle que soit la gravité
+Quiconque accède à votre serveur MQTT peut envoyer ces commandes. Une pause, un leurre coupé, un
+piège supprimé et un effacement envoient donc une alerte `setting`, que le blueprint transmet quelle que soit la gravité
 choisie. Ignorer un appareil n'envoie rien, mais il apparaît dans le panneau.
 
 ## État
@@ -81,11 +89,13 @@ choisie. Ignorer un appareil n'envoie rien, mais il apparaît dans le panneau.
 |---|---|
 | `api` | Version de cette API, `1` aujourd'hui |
 | `language` | Langue des textes : `fr` ou `en` |
+| `threat` | Niveau de menace : `calm`, `suspicious` ou `attack` |
 | `alerts_24h`, `alerts_7d`, `total` | Compteurs |
 | `services` | Nombre d'alertes par leurre |
 | `decoys` | Leurres actifs : `{"ftp": true, ...}` |
 | `ignored` | Appareils ignorés : `[{"ip": "192.168.1.20", "until": "..."}]`, `until` à `null` pour toujours |
 | `paused_until` | Fin de la pause, ou `null` |
+| `broken` | Leurres qui ne répondent plus |
 | `last` | Dernière alerte |
 
 De nouveaux champs peuvent apparaître à tout moment. `api` ne change que si une automatisation existante
@@ -96,6 +106,7 @@ risque de ne plus fonctionner.
 | Entité | Rôle |
 |---|---|
 | `event.miellat_alert` | Chaque alerte |
+| `sensor.miellat_threat` | Niveau de menace |
 | `binary_sensor.miellat_running` | L'app fonctionne |
 | `switch.miellat_pause` | Pause d'une heure |
 | `switch.miellat_decoy_<leurre>` | Un leurre |
@@ -107,7 +118,34 @@ risque de ne plus fonctionner.
 *Effacer* et les leurres dont le port est fermé d'origine sont désactivés : activez-les dans la page de
 l'appareil **Miellat**.
 
+### Niveau de menace
+
+| Valeur | Quand |
+|---|---|
+| `calm` | Aucun leurre touché depuis 30 minutes |
+| `suspicious` | Un leurre vient d'être touché |
+| `attack` | Une alerte critique vient d'arriver |
+
+Le niveau monte aussitôt. Après une attaque, il redescend à `suspicious` au bout de 30 minutes sans autre
+alerte critique, puis à `calm`. Effacer les alertes le ramène à `calm`.
+
 ## Exemples
+
+Éteindre la télévision et allumer dehors pendant une attaque :
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: sensor.miellat_threat
+    to: attack
+actions:
+  - action: media_player.turn_off
+    target:
+      entity_id: media_player.salon
+  - action: light.turn_on
+    target:
+      entity_id: light.jardin
+```
 
 Agir quand une attaque est sérieuse :
 

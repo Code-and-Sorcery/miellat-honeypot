@@ -34,11 +34,15 @@ docker logs "$name" 2>&1 | grep -q "ready" || {
 web=$(docker port "$name" 8080/tcp)
 curl -fsS "http://$web/" | grep -q NAS-Backup
 curl -s -o /dev/null -d 'username=intruder&password=secret-word' "http://$web/login"
-# A small flood, to measure memory under load.
+# A small flood, to measure memory under load. Insisting this much makes the answers slow.
 for _ in $(seq 20); do
-  (for _ in $(seq 50); do curl -s -o /dev/null -m 5 "http://$web/" || true; done) &
+  (for _ in $(seq 50); do curl -s -o /dev/null -m 0.3 "http://$web/" || true; done) &
 done
 wait
+# Its own unfinished visits must end first.
+sleep 6
+seconds=$(curl -s -o /dev/null -m 20 -w '%{time_total}' "http://$web/")
+[ "${seconds%.*}" -ge 5 ] || { echo "not slowed down: $seconds s"; exit 1; }
 memory=$(docker run --rm --pid "container:$name" alpine:3 awk '/VmHWM/{print $2}' /proc/1/status)
 owner=$(docker run --rm --pid "container:$name" alpine:3 awk '/^Uid/{print $2}' /proc/1/status)
 log=$(docker logs "$name" 2>&1)

@@ -35,26 +35,6 @@ blueprint:
                   value: high
                 - label: Attacks only
                   value: critical
-        extra_actions:
-          name: Extra actions
-          description: >-
-            Red light, siren, etc. The variables severity, ip, message and device
-            can be used in templates.
-          default: []
-          selector:
-            action:
-        extra_minimum:
-          name: Minimum severity for the extra actions
-          default: high
-          selector:
-            select:
-              options:
-                - label: Any connection
-                  value: low
-                - label: Login attempts and attacks
-                  value: high
-                - label: Attacks only
-                  value: critical
         button_title:
           name: Your own button
           description: >-
@@ -68,6 +48,28 @@ blueprint:
           default: []
           selector:
             action:
+        people:
+          name: People of the house
+          description: >-
+            When everyone is away, every alert is one level more severe.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: person
+        night_start:
+          name: Start of the night
+          description: >-
+            At night too, every alert is one level more severe. Twice the same time: never.
+          default: "00:00:00"
+          selector:
+            time:
+        night_end:
+          name: End of the night
+          default: "00:00:00"
+          selector:
+            time:
         running:
           name: State sensor of the honeypot
           default: binary_sensor.miellat_running
@@ -84,6 +86,83 @@ blueprint:
               min: 1
               max: 120
               unit_of_measurement: min
+    reactions:
+      name: Reactions
+      description: >-
+        Optional. Choose what must react in your home: everything stops afterwards, and the lights
+        go back to their state.
+      icon: mdi:alarm-light
+      collapsed: true
+      input:
+        extra_minimum:
+          name: Minimum severity to react
+          description: Also applies to the extra actions.
+          default: high
+          selector:
+            select:
+              options:
+                - label: Any connection
+                  value: low
+                - label: Login attempts and attacks
+                  value: high
+                - label: Attacks only
+                  value: critical
+        lights:
+          name: Lights to turn red
+          description: A light without colors is just turned on.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: light
+        sirens:
+          name: Sirens or plugs to turn on
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: [siren, switch]
+        reaction_seconds:
+          name: Duration of the lights and sirens
+          default: 30
+          selector:
+            number:
+              min: 5
+              max: 600
+              unit_of_measurement: s
+        speakers:
+          name: Speakers that announce the alert
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: media_player
+        voice:
+          name: Voice of the speakers
+          description: A text-to-speech service, needed for announcements.
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: tts
+        camera:
+          name: Camera to attach to the notification
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: camera
+        extra_actions:
+          name: Extra actions
+          description: >-
+            For everything else. The variables severity, ip, message, device and advice can be
+            used in templates.
+          default: []
+          selector:
+            action:
 
 mode: parallel
 max: 100
@@ -115,18 +194,39 @@ variables:
   running: !input running
   extra_minimum: !input extra_minimum
   button_title: !input button_title
+  lights: !input lights
+  sirens: !input sirens
+  speakers: !input speakers
+  voice: !input voice
+  camera: !input camera
   levels: {low: 1, high: 2, critical: 3, info: 4, test: 4}
   data: "{{ trigger.payload_json if trigger.id == 'alert' else {} }}"
   french: >-
     {{ (data.language if data.language is defined else state_attr(running, 'language'))
        | default('en', true) == 'fr' }}
   pressed: "{{ trigger.event.data.action | default('') if trigger.id == 'button' else '' }}"
-  severity: "{{ data.severity | default('') }}"
+  people: !input people
+  night_start: !input night_start
+  night_end: !input night_end
+  watchful: >-
+    {% set time = now().strftime('%H:%M:%S') %}
+    {% set away = people | count > 0 and people | reject('is_state', 'home') | list | count == people | count %}
+    {% set night = night_start <= time < night_end if night_start <= night_end
+       else time >= night_start or time < night_end %}
+    {{ away or night }}
+  severity: >-
+    {% set given = data.severity | default('') %}
+    {{ {'low': 'high', 'high': 'critical'}.get(given, given) if watchful else given }}
   ip: "{{ pressed.split('_')[2] | default('') if pressed else data.ip | default('', true) }}"
   device: >-
     {{ states.device_tracker | selectattr('attributes.ip', 'defined')
        | selectattr('attributes.ip', 'eq', ip) | map(attribute='name') | first | default('')
        if ip else '' }}
+  reacting: >-
+    {{ severity not in ['info', 'test'] and levels.get(severity, 0) >= levels[extra_minimum] }}
+  before: "scene.{{ this.entity_id.split('.')[1] }}_before"
+  incident: "{{ data.incident | default({}, true) }}"
+  advice: "{{ data.advice | default('', true) }}"
   message: >-
     {{ data.message | default('') }}{{ ' (' ~ device ~ ')' if device else '' }}
 
@@ -183,22 +283,75 @@ actions:
               continue_on_error: true
               data:
                 title: "{{ data.title | default('Miellat') }}"
-                message: "{{ message }}"
+                message: "{{ message }}{{ '\n' ~ advice if advice else '' }}{{ '\n' ~ incident.text if incident.alerts | default(0) > 1 else '' }}"
+                data: >-
+                  {% set choices = [
+                    {'action': 'MIELLAT_IGNORE_' ~ ip, 'title': 'Ignorer 1 h' if french else 'Ignore for 1 h'},
+                    {'action': 'MIELLAT_KNOWN_' ~ ip, 'title': 'Toujours ignorer' if french else 'Always ignore'}
+                  ] + ([{'action': 'MIELLAT_CUSTOM_' ~ ip, 'title': button_title}] if button_title else [])
+                    if ip else [] %}
+                  {% set more = dict({'tag': 'miellat-' ~ incident.id} if incident else {},
+                    **({'image': '/api/camera_proxy/' ~ camera} if camera and reacting else {})) %}
+                  {{ dict({
+                    'channel': 'Miellat',
+                    'importance': 'high',
+                    'ttl': 0,
+                    'priority': 'high',
+                    'push': {'interruption-level': 'time-sensitive' if severity == 'critical' else 'active'},
+                    'actions': choices
+                  }, **more) }}
+      - condition: template
+        value_template: "{{ reacting }}"
+      - parallel:
+          - sequence: !input extra_actions
+          - sequence:
+              - condition: template
+                value_template: "{{ sirens | count > 0 }}"
+              - action: homeassistant.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: "{{ sirens }}"
+              - delay:
+                  seconds: !input reaction_seconds
+              - action: homeassistant.turn_off
+                continue_on_error: true
+                target:
+                  entity_id: "{{ sirens }}"
+          - sequence:
+              - condition: template
+                value_template: "{{ speakers | count > 0 and voice != '' }}"
+              - action: tts.speak
+                continue_on_error: true
+                target:
+                  entity_id: "{{ voice }}"
                 data:
-                  channel: Miellat
-                  importance: high
-                  ttl: 0
-                  priority: high
-                  push:
-                    interruption-level: "{{ 'time-sensitive' if severity == 'critical' else 'active' }}"
-                  actions: >-
-                    {{ [
-                      {'action': 'MIELLAT_IGNORE_' ~ ip, 'title': 'Ignorer 1 h' if french else 'Ignore for 1 h'},
-                      {'action': 'MIELLAT_KNOWN_' ~ ip, 'title': 'Toujours ignorer' if french else 'Always ignore'}
-                    ] + ([{'action': 'MIELLAT_CUSTOM_' ~ ip, 'title': button_title}]
-                      if button_title else []) if ip else [] }}
-      - if:
-          - condition: template
-            value_template: >-
-              {{ severity not in ['info', 'test'] and levels.get(severity, 0) >= levels[extra_minimum] }}
-        then: !input extra_actions
+                  media_player_entity_id: "{{ speakers }}"
+                  message: "{{ data.title }}. {{ device }}"
+          - sequence:
+              - variables:
+                  seconds: !input reaction_seconds
+              - condition: template
+                value_template: >-
+                  {{ lights | count > 0 and (states[before] is none
+                     or (now() - states[before].last_updated).total_seconds() > seconds + 60) }}
+              - action: scene.create
+                data:
+                  scene_id: "{{ before.split('.')[1] }}"
+                  snapshot_entities: "{{ lights }}"
+              - action: light.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: "{{ lights }}"
+                data:
+                  rgb_color: [255, 0, 0]
+                  brightness_pct: 100
+              - delay:
+                  seconds: !input reaction_seconds
+              - action: scene.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: "{{ before }}"
+              - action: scene.delete
+                continue_on_error: true
+                target:
+                  entity_id: "{{ before }}"

@@ -23,9 +23,9 @@ The `event.miellat_alert` entity carries the same fields as `miellat/event`.
 
 | Field | Content |
 |---|---|
-| `event_type` | `connection`, `login_attempt`, `trap_path`, `brute_force`, `port_scan`, `setting` or `test` |
-| `severity` | `low`, `high`, `critical`, `info` (setting changed) or `test` |
-| `service` | The decoy: `http`, `ftp`, `telnet`, `ssh`, `smb`, `rdp`, `vnc`, `mysql`, `redis`, `mqtt`, `printer`, `rtsp`, or `null` |
+| `event_type` | `connection`, `login_attempt`, `trap_path`, `brute_force`, `port_scan`, `bait_login` (trap password used), `trap_link` (trap link opened), `intrusion` (an intruder believes they are in), `malware` (installation attempted), `tool` (attack tool recognized), `web_attack`, `slow_scan` (exploration over a day), `spread` (same username from several devices), `fault` (decoy out of order), `setting` or `test` |
+| `severity` | `low`, `high`, `critical`, `info` (setting changed, decoy out of order) or `test` |
+| `service` | The decoy: `http`, `ftp`, `telnet`, `ssh`, `smb`, `rdp`, `vnc`, `mysql`, `redis`, `mqtt`, `printer`, `rtsp`, `postgres`, `mongodb`, `elastic`, `docker`, `smtp`, `sip`, `modbus`, `custom1`, `custom2`, `snmp`, `tftp`, `ntp`, or `null` |
 | `ip` | Address of the device, or `null` |
 | `username` | Username tried, or `null`. The password is never kept |
 | `detail` | More information, such as the page requested, or `null` |
@@ -33,6 +33,12 @@ The `event.miellat_alert` entity carries the same fields as `miellat/event`.
 | `masked` | `true` if the address is internal to Home Assistant: the real one may be hidden |
 | `timestamp` | Date and time, in UTC |
 | `title`, `message` | Texts ready to show |
+| `advice` | Advice ready to show, or `null` |
+| `tool` | Software recognized on this device, like `Nmap` or `curl`, or `null` |
+| `returning` | `true` when the device was already reported for something serious: one level more severe |
+| `incident` | `id`, number of `alerts` and `text` summing up the alerts of the same device, as long as less than 30 minutes separate them |
+| `seal` | SHA-256 fingerprint of this alert and all those before it. Kept elsewhere, it proves that the history has not changed |
+| `technique` | MITRE ATT&CK technique, like `T1046`, or `null` |
 
 `username` and `detail` come from the attacker. They are cleaned, but never use them in a system
 command. Always filter on `severity`, or a simple test will set off your siren.
@@ -51,6 +57,8 @@ Publish them to `miellat/command`, **without** the “retain” option.
 | `{"action": "pause", "minutes": 60}` | Pauses all alerts, 24 h at most |
 | `{"action": "resume"}` | Ends the pause |
 | `{"action": "decoy", "service": "ftp", "on": false}` | Turns a decoy off, or on with `true` |
+| `{"action": "trap", "name": "Note on the NAS"}` | Creates a trap, shown in the panel |
+| `{"action": "untrap", "name": "Note on the NAS"}` | Removes a trap |
 | `{"action": "clear"}` | Clears alerts and counters, for good |
 
 A duration out of bounds is brought back to the closest one. The addresses of the *Ignored addresses*
@@ -69,7 +77,7 @@ If `ok` is `false`, `error` says why.
 
 ### What the phone is told
 
-Anyone with access to your MQTT broker can send these commands. A pause, a decoy turned off and alerts
+Anyone with access to your MQTT broker can send these commands. A pause, a decoy turned off, a removed trap and alerts
 cleared therefore send a `setting` alert, which the blueprint passes on whatever the chosen severity.
 Ignoring a device sends nothing, but it appears in the panel.
 
@@ -81,11 +89,13 @@ Ignoring a device sends nothing, but it appears in the panel.
 |---|---|
 | `api` | Version of this API, `1` today |
 | `language` | Language of the texts: `en` or `fr` |
+| `threat` | Threat level: `calm`, `suspicious` or `attack` |
 | `alerts_24h`, `alerts_7d`, `total` | Counters |
 | `services` | Number of alerts per decoy |
 | `decoys` | Decoys that are on: `{"ftp": true, ...}` |
 | `ignored` | Ignored devices: `[{"ip": "192.168.1.20", "until": "..."}]`, `until` is `null` for good |
 | `paused_until` | End of the pause, or `null` |
+| `broken` | Decoys that no longer answer |
 | `last` | Last alert |
 
 New fields may appear at any time. `api` only changes when an existing automation may stop working.
@@ -95,6 +105,7 @@ New fields may appear at any time. `api` only changes when an existing automatio
 | Entity | Role |
 |---|---|
 | `event.miellat_alert` | Every alert |
+| `sensor.miellat_threat` | Threat level |
 | `binary_sensor.miellat_running` | The app is running |
 | `switch.miellat_pause` | One-hour pause |
 | `switch.miellat_decoy_<decoy>` | A decoy |
@@ -106,7 +117,34 @@ New fields may appear at any time. `api` only changes when an existing automatio
 *Clear* and the decoys whose port is closed by default are disabled: enable them in the page of the
 **Miellat** device.
 
+### Threat level
+
+| Value | When |
+|---|---|
+| `calm` | No decoy touched for 30 minutes |
+| `suspicious` | A decoy has just been touched |
+| `attack` | A critical alert has just been raised |
+
+The level goes up at once. After an attack, it goes down to `suspicious` after 30 minutes without another
+critical alert, then to `calm`. Clearing the alerts brings it back to `calm`.
+
 ## Examples
+
+Turn off the television and light the garden during an attack:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: sensor.miellat_threat
+    to: attack
+actions:
+  - action: media_player.turn_off
+    target:
+      entity_id: media_player.living_room
+  - action: light.turn_on
+    target:
+      entity_id: light.garden
+```
 
 Act when an attack is serious:
 

@@ -93,7 +93,7 @@ variables:
        if ip else '' }}
   title: "{{ data.title | default('Miellat') }}"
   message: >-
-    {{ data.message | default('') }}{{ ' (' ~ device ~ ')' if device else '' }}
+    {{ data.message | default('') }}{{ ' (' ~ device ~ ')' if device else '' }}{{ '\n' ~ data.advice if data.advice | default('', true) else '' }}
 
 conditions:
   - condition: template

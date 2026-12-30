@@ -159,3 +159,74 @@ fn grouping_ends_exactly_with_the_cooldown() {
     };
     assert_eq!((see(0), see(299), see(300)), (1, 0, 1));
 }
+
+#[test]
+fn insisting_devices_are_slowed_down() {
+    let mut t = Tracker::new(Duration::from_secs(300));
+    let now = Instant::now();
+    let mut see = |seconds| {
+        let at = now + Duration::from_secs(seconds);
+        t.observe(at, ip(1), Service::Http, Kind::Connection);
+        (t.slowness(ip(1)), t.slowness(ip(2)))
+    };
+    let first: Vec<_> = (0..12).map(|_| see(0).0).collect();
+    assert_eq!(first, [0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 5, 5]);
+    assert_eq!(see(599), (5, 0), "still there, and alone");
+    assert_eq!(see(599 + 600), (0, 0), "quiet for long enough");
+}
+
+#[test]
+fn slow_scan_is_reported_once_a_day() {
+    let mut t = Tracker::new(Duration::from_secs(300));
+    let now = Instant::now();
+    let mut see = |hours: u64, service| {
+        let at = now + Duration::from_secs(hours * 3600);
+        let alerts = t.observe(at, ip(1), service, Kind::Connection);
+        alerts.iter().any(|a| a.0 == Kind::SlowScan)
+    };
+    assert!(!see(0, Service::Http) && !see(1, Service::Http) && !see(5, Service::Ftp));
+    assert!(see(10, Service::Ssh));
+    assert!(!see(11, Service::Rdp), "already told");
+    assert!(!see(33, Service::Vnc) && !see(33, Service::Http));
+    assert!(see(34, Service::Vnc), "a day later");
+    // Three decoys, but over more than a day.
+    let mut t = Tracker::new(Duration::from_secs(300));
+    for (hours, service) in [(0, Service::Http), (12, Service::Ftp), (24, Service::Ssh)] {
+        let at = now + Duration::from_secs(hours * 3600);
+        let alerts = t.observe(at, ip(1), service, Kind::Connection);
+        assert_eq!(alerts.len(), 1);
+    }
+}
+
+#[test]
+fn a_username_spreading_over_devices() {
+    let mut t = Tracker::new(Duration::from_secs(300));
+    let now = Instant::now();
+    assert!(!t.spreads(now, ip(1), "bob") && !t.spreads(now, ip(1), "bob"));
+    assert!(!t.spreads(now, ip(2), "eve"));
+    assert!(
+        !t.spreads(now, "fe80::1".parse().unwrap(), "bob"),
+        "maybe the same device"
+    );
+    assert!(t.spreads(now, ip(2), "bob"));
+    assert!(!t.spreads(now, ip(2), "bob"), "told once per device");
+    assert!(t.spreads(now, ip(3), "bob"));
+    assert!(!t.spreads(now + DAY, ip(4), "bob"), "forgotten after a day");
+    for n in 0..2 * MAX_NAMES as u32 {
+        t.spreads(now, ip(n), &n.to_string());
+        t.spreads(now, ip(n), "bob");
+    }
+    assert_eq!(t.names.len(), MAX_NAMES);
+    assert_eq!(t.names["bob"].1.len(), MAX_NAMES);
+}
+
+#[test]
+fn tools_belong_to_a_known_device() {
+    let mut t = Tracker::new(Duration::from_secs(300));
+    t.recognize(ip(1), "Nmap");
+    assert_eq!(t.tool(ip(1)), None);
+    t.observe(Instant::now(), ip(1), Service::Http, Kind::Connection);
+    assert_eq!(t.tool(ip(1)), None);
+    t.recognize(ip(1), "Nmap");
+    assert_eq!((t.tool(ip(1)), t.tool(ip(2))), (Some("Nmap"), None));
+}

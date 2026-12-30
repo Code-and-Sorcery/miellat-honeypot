@@ -26,6 +26,15 @@ fn kind_names_match_serde() {
         Kind::TrapPath,
         Kind::BruteForce,
         Kind::PortScan,
+        Kind::BaitLogin,
+        Kind::Tool,
+        Kind::WebAttack,
+        Kind::SlowScan,
+        Kind::Spread,
+        Kind::TrapLink,
+        Kind::Intrusion,
+        Kind::Malware,
+        Kind::Fault,
         Kind::Setting,
         Kind::Test,
     ]
@@ -96,6 +105,25 @@ fn titles_and_severities() {
             "repeated attack",
         ),
         (Kind::PortScan, Severity::Critical, "balayage", "port scan"),
+        (
+            Kind::BaitLogin,
+            Severity::Critical,
+            "mot de passe piège",
+            "trap password",
+        ),
+        (Kind::Tool, Severity::High, "outil", "tool"),
+        (Kind::WebAttack, Severity::Critical, "web", "web"),
+        (Kind::SlowScan, Severity::High, "discrète", "discreet"),
+        (Kind::Spread, Severity::Critical, "plusieurs", "several"),
+        (Kind::TrapLink, Severity::Critical, "lien", "link"),
+        (Kind::Intrusion, Severity::Critical, "intrus", "intruder"),
+        (
+            Kind::Malware,
+            Severity::Critical,
+            "installation",
+            "installation",
+        ),
+        (Kind::Fault, Severity::Info, "panne", "out of order"),
         (Kind::Test, Severity::Test, "test", "test"),
     ];
     for (kind, severity, fr, en) in expected {
@@ -145,4 +173,68 @@ fn every_date_is_right() {
         }
     }
     assert_eq!(year, 2401);
+}
+
+#[test]
+fn advice_for_every_alert() {
+    let advice =
+        |kind, ip: &str, lang| Event::new(kind, None, ip.parse().ok(), None, None, 0, lang).advice;
+    let mut seen = std::collections::HashSet::new();
+    for name in Kind::NAMES {
+        let kind: Kind = serde_json::from_value(name.into()).unwrap();
+        let [fr, en] = [Lang::Fr, Lang::En].map(|lang| advice(kind, "192.168.1.9", lang));
+        assert_eq!(fr.is_none(), kind == Kind::Test);
+        assert!(fr.is_none() || fr != en && seen.insert(fr) && seen.insert(en));
+    }
+    // Without the real address, the router is the only way to find the device.
+    let hidden = advice(Kind::PortScan, "172.30.32.1", Lang::En).unwrap();
+    assert!(hidden.contains("router"));
+}
+
+#[test]
+fn known_devices_are_judged_more_severely() {
+    let event = |kind, returning, lang| {
+        Event::new(kind, None, "10.0.0.1".parse().ok(), None, None, 0, lang).enrich(
+            Some("curl"),
+            returning,
+            lang,
+        )
+    };
+    for (kind, first, then) in [
+        (Kind::Connection, Severity::Low, Severity::High),
+        (Kind::LoginAttempt, Severity::High, Severity::Critical),
+        (Kind::PortScan, Severity::Critical, Severity::Critical),
+    ] {
+        assert_eq!(event(kind, false, Lang::En).severity, first);
+        assert_eq!(event(kind, true, Lang::En).severity, then);
+    }
+    let message = |returning, lang| event(Kind::Connection, returning, lang).message;
+    assert_eq!(message(false, Lang::En), "10.0.0.1, tool: curl");
+    assert_eq!(
+        message(true, Lang::En),
+        "10.0.0.1, tool: curl (device already reported)"
+    );
+    assert_eq!(
+        message(true, Lang::Fr),
+        "10.0.0.1, outil : curl (appareil déjà signalé)"
+    );
+    let named = Event::new(
+        Kind::Tool,
+        None,
+        None,
+        None,
+        Some("Nmap".into()),
+        0,
+        Lang::En,
+    );
+    assert_eq!(
+        named.enrich(Some("Nmap"), false, Lang::En).message,
+        ", Nmap"
+    );
+}
+
+#[test]
+fn what_is_typed_is_made_harmless() {
+    assert_eq!(printable(" ls;\u{1b}[2J \u{7} "), "ls;?[2J ?");
+    assert_eq!(printable(&"x".repeat(500)).len(), 120);
 }

@@ -4,7 +4,7 @@ configuration:
     description: "auto: the language of Home Assistant, read when the panel is opened. English is used for other languages than French."
   profile:
     name: "Decoy profile"
-    description: "What the device pretends to be: a NAS, a camera or a printer."
+    description: "What the device pretends to be: a NAS, a camera, a printer, a router, or a home controller (hub)."
   webhook_id:
     name: "Alert webhook ID"
     description: "Only without MQTT. Same ID as in the \"Miellat - Alert\" automation. Keep it secret."
@@ -26,6 +26,18 @@ configuration:
   test_on_start:
     name: "Test at start"
     description: "Sends a test alert each time the app starts."
+  slow_down:
+    name: "Slow down intruders"
+    description: "On by default: the more a device insists, the longer the decoys take to answer it."
+  open_decoys:
+    name: "Let intruders in"
+    description: "On by default: after a few tries, FTP and Telnet make intruders believe they are in, to see what they are after."
+  syslog_server:
+    name: "Syslog server"
+    description: "Optional. Address, or address:port, of a server that also receives every alert (UDP, port 514 by default)."
+  custom_decoys:
+    name: "Custom decoys"
+    description: "Two at most, in the order of ports 7001 and 7002. banner: sent on connection. answer: sent next. \\r\\n for a new line."
 network:
   8080/tcp: "Decoy: web page (HTTP). Usual port: 80"
   2121/tcp: "Decoy: FTP. Usual port: 21"
@@ -39,3 +51,15 @@ network:
   1884/tcp: "Decoy: MQTT. Usual port: 1883"
   9101/tcp: "Decoy: printer. Usual port: 9100"
   8554/tcp: "Decoy: RTSP camera. Usual port: 554"
+  5433/tcp: "Decoy: PostgreSQL. Usual port: 5432"
+  27018/tcp: "Decoy: MongoDB. Usual port: 27017"
+  9201/tcp: "Decoy: Elasticsearch. Usual port: 9200"
+  2376/tcp: "Decoy: Docker. Usual port: 2375"
+  2525/tcp: "Decoy: SMTP. Usual port: 25"
+  5061/tcp: "Decoy: SIP. Usual port: 5060"
+  5020/tcp: "Decoy: Modbus. Usual port: 502"
+  7001/tcp: "Custom decoy 1"
+  7002/tcp: "Custom decoy 2"
+  1161/udp: "Decoy: SNMP (UDP). Usual port: 161"
+  6969/udp: "Decoy: TFTP (UDP). Usual port: 69"
+  1230/udp: "Decoy: NTP (UDP). Usual port: 123"

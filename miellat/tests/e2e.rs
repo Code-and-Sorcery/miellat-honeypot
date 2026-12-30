@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{TcpListener, TcpStream, UdpSocket};
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -163,7 +163,7 @@ fn whole_program() {
     assert!(state.contains(r#""http":"#));
 
     // Few file descriptors: connections beyond the limit wait, nothing crashes.
-    let child = lab.start(r#"{"mqtt":false}"#, "ulimit -n 26; exec");
+    let child = lab.start(r#"{"mqtt":false}"#, "ulimit -n 38; exec");
     let idle: Vec<_> = (0..12)
         .filter_map(|i| TcpStream::connect(("127.0.0.1", [4450, 3390][i % 2])).ok())
         .collect();
@@ -182,6 +182,9 @@ fn whole_program() {
     assert!(lab.fails("{").contains("fatal"));
     let taken = TcpListener::bind("0.0.0.0:8099").unwrap();
     assert!(lab.fails("{}").contains("panel:"));
+    drop(taken);
+    let taken = UdpSocket::bind("0.0.0.0:1161").unwrap();
+    assert!(lab.fails("{}").contains("snmp:"));
     drop(taken);
     let mut command = lab.command("{}", "exec");
     let output = command

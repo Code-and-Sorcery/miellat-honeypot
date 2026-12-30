@@ -1,10 +1,15 @@
 //! Lightweight LAN honeypot for Home Assistant.
 
+mod check;
+mod clues;
 mod config;
 mod event;
 mod hub;
 mod mqtt;
 mod panel;
+mod seal;
+mod shell;
+mod smb;
 mod state;
 mod tracker;
 mod traps;
@@ -75,7 +80,7 @@ fn start() -> Result<(), String> {
     drop_privileges(&state_dir)?;
 
     let hub = Arc::new(Hub::new(&options, state_dir.join("state.json"))?);
-    let decoy = Arc::new(traps::Decoy::new(options.profile, page));
+    let decoy = Arc::new(traps::Decoy::new(&options, page));
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -87,6 +92,13 @@ async fn run(options: Options, hub: Arc<Hub>, decoy: Arc<traps::Decoy>) -> Resul
     let mut stop = signal(SignalKind::terminate()).map_err(text)?;
 
     for service in Service::ALL {
+        if service.is_udp() {
+            let socket = traps::listen_udp(service)
+                .await
+                .map_err(|e| format!("{}: {e}", service.key()))?;
+            tokio::spawn(traps::serve_udp(socket, service, hub.clone()));
+            continue;
+        }
         let listener = traps::listen(service)
             .await
             .map_err(|e| format!("{}: {e}", service.key()))?;
@@ -119,6 +131,8 @@ async fn run(options: Options, hub: Arc<Hub>, decoy: Arc<traps::Decoy>) -> Resul
         hub.test();
     }
 
+    let ports = Service::ALL.map(|service| (service, service.port()));
+    tokio::spawn(check::watch(hub.clone(), ports.to_vec()));
     tokio::spawn(maintain(hub.clone(), Duration::from_secs(600)));
     tokio::select! {
         _ = stop.recv() => {}

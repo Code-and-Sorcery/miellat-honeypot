@@ -33,7 +33,19 @@ WORDS = {
     "Téléphones à prévenir": "Phones to notify",
     "Un ou plusieurs appareils sur lesquels l'app mobile Home Assistant est installée.":
         "One or more devices with the Home Assistant mobile app.",
-    "Gravité minimale pour les actions en plus": "Minimum severity for the extra actions",
+    "Réactions": "Reactions",
+    "Facultatif. Choisissez ce qui doit réagir chez vous : tout s'arrête ensuite, et les lampes\n        reprennent leur état.":
+        "Optional. Choose what must react in your home: everything stops afterwards, and the lights\n        go back to their state.",
+    "Gravité minimale pour réagir": "Minimum severity to react",
+    "Vaut aussi pour les actions en plus.": "Also applies to the extra actions.",
+    "Lampes à passer en rouge": "Lights to turn red",
+    "Une lampe sans couleur s'allume simplement.": "A light without colors is just turned on.",
+    "Sirènes ou prises à allumer": "Sirens or plugs to turn on",
+    "Durée des lampes et des sirènes": "Duration of the lights and sirens",
+    "Enceintes qui annoncent l'alerte": "Speakers that announce the alert",
+    "Voix des enceintes": "Voice of the speakers",
+    "Un service de synthèse vocale, nécessaire pour les annonces.": "A text-to-speech service, needed for announcements.",
+    "Caméra à joindre à la notification": "Camera to attach to the notification",
     "Gravité minimale": "Minimum severity",
     "Toute connexion": "Any connection",
     "Tentatives d'identification et attaques": "Login attempts and attacks",
@@ -41,11 +53,19 @@ WORDS = {
     "Actions en plus": "Extra actions",
     "Lampe rouge, sirène, etc. Les variables severity, ip, message et device": "Red light, siren, etc. The variables severity, ip, message and device",
     "sont utilisables dans les modèles.\n": "can be used in templates.\n",
+    "Pour tout le reste. Les variables severity, ip, message, device et advice sont\n            utilisables dans les modèles.":
+        "For everything else. The variables severity, ip, message, device and advice can be\n            used in templates.",
     "Bouton à vous": "Your own button",
     "Texte d'un troisième bouton dans les notifications, par exemple « Bloquer ». Vide : pas\n            de bouton.":
         "Text of a third button in notifications, for example “Block”. Empty: no button.",
     "Actions de votre bouton": "Actions of your button",
     "Les variables ip et device sont utilisables dans les modèles.": "The variables ip and device can be used in templates.",
+    "Personnes de la maison": "People of the house",
+    "Quand tout le monde est absent, chaque alerte monte d'un cran de gravité.":
+        "When everyone is away, every alert is one level more severe.",
+    "Début de la nuit": "Start of the night", "Fin de la nuit": "End of the night",
+    "La nuit aussi, chaque alerte monte d'un cran. Deux heures identiques : jamais.":
+        "At night too, every alert is one level more severe. Twice the same time: never.",
     "Capteur d'état du honeypot": "State sensor of the honeypot",
     "Durée d'arrêt avant d'être prévenu": "Time stopped before you are told",
     "ID du webhook de signal de vie": "Life signal webhook ID",
@@ -74,7 +94,7 @@ WORDS = {
     "Bouton traité": "Button handled",
     "| default('fr', true)": "| default('en', true)",
     # Dashboard.
-    "name: État": "name: State", "Dernière gravité": "Last severity", "Alertes 24 h": "Alerts 24 h",
+    "name: État": "name: State", "Niveau de menace": "Threat level", "Dernière gravité": "Last severity", "Alertes 24 h": "Alerts 24 h",
     "Alertes 7 jours": "Alerts 7 days", "Alertes sur 24 h": "Alerts over 24 h",
     "Dernière alerte": "Last alert", "Dernière adresse": "Last address", "Détails": "Details",
     "Aucune alerte pour le moment.": "No alert yet.", "Envoyer un test": "Send a test",

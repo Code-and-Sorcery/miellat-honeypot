@@ -19,7 +19,7 @@ cp scripts/ha/configuration.yaml "$dir/config/"
 echo "[]" > "$dir/config/automations.yaml"
 cp -R blueprints/automation "$dir/config/blueprints/"
 printf 'listener 1883\nallow_anonymous true\n' > "$dir/mosquitto.conf"
-echo '{"language":"auto","webhook_id":"test-alert","heartbeat_webhook_id":"test-beat","cooldown_seconds":1}' > "$dir/options.json"
+echo '{"language":"auto","webhook_id":"test-alert","heartbeat_webhook_id":"test-beat","cooldown_seconds":1,"slow_down":false}' > "$dir/options.json"
 # Same addresses as Home Assistant: the panel only answers to 172.30.32.2.
 docker network create --subnet 172.30.32.0/23 --ip-range 172.30.33.0/24 "$id" >/dev/null
 docker run -d --name "$id-mqtt" --network "$id" --network-alias mqtt \
@@ -32,6 +32,8 @@ docker volume create "$id" >/dev/null
 docker create --name "$id-app" --network "$id" --network-alias miellat -v "$id:/data" \
   -e SUPERVISOR_TOKEN=test-token -e MIELLAT_SUPERVISOR=http://supervisor:8000 "$image" >/dev/null
 docker cp -q "$dir/options.json" "$id-app:/data/options.json"
+# The app only asks again after a minute when the Supervisor does not answer.
+for _ in $(seq 50); do docker exec "$id-sink" nc -z 127.0.0.1 8000 && break; sleep 0.2; done
 docker start "$id-app" >/dev/null
 
 # The checker asks for a restart of Home Assistant, then for the app to be stopped, by creating a file.

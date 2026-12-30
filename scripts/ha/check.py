@@ -87,7 +87,7 @@ known = {s["entity_id"] for s in call("GET", "/api/states") if "miellat" in s["e
 print("entities:", *sorted(known))
 expected = {"event.miellat_alert", "button.miellat_test", "button.miellat_forget", "switch.miellat_pause",
             "switch.miellat_decoy_http", "switch.miellat_decoy_ftp", "switch.miellat_decoy_telnet"} | {
-    "sensor.miellat_" + n for n in ("last_alert", "last_ip", "last_severity", "alerts_24h", "alerts_7d",
+    "sensor.miellat_" + n for n in ("threat", "last_alert", "last_ip", "last_severity", "alerts_24h", "alerts_7d",
                                      "known_devices", "alerts_http", "alerts_ftp", "alerts_telnet")}
 assert expected <= known, expected - known
 
@@ -113,11 +113,11 @@ call("POST", "/api/services/button/press", {"entity_id": "button.miellat_test"})
 wait("the test button reaches the phone", sent("Alerte de test"))
 
 
-def login(user):
+def login(user, password="secret-word"):
     ftp = ftplib.FTP()
     try:
         ftp.connect("miellat", 2121, timeout=10)
-        ftp.login(user, "secret-word")
+        ftp.login(user, password)
     except (ftplib.error_perm, EOFError, ConnectionResetError):  # Refused, or decoy turned off.
         pass
 
@@ -220,6 +220,7 @@ time.sleep(2)
 panel("/command", b'{"action":"forget"}', {"X-Miellat": "1"})
 login("single")
 alert = wait("a login attempt reaches the chosen phone", pushed("« single »"))
+assert alert["data"]["tag"].startswith("miellat-") and "alertes en" in alert["message"], alert
 second = wait("and the second one", pushed("« single »", "push-second"))
 assert second["data"] == alert["data"], second
 buttons = alert["data"]["actions"]
@@ -233,6 +234,51 @@ ignored = wait("'always ignore' button works there too", lambda: json.loads(pane
 assert ignored[0]["minutes"] is None, ignored
 panel("/command", json.dumps({"action": "watch", "ip": ignored[0]["ip"]}).encode(), {"X-Miellat": "1"})
 
+# What reacts at home, then goes back to normal. Two alerts in a row must not keep the light red.
+lamp, siren, camera = "light.bed_light", "siren.siren", "camera.demo_camera"
+reactions = {"extra_minimum": "critical", "lights": [lamp], "sirens": [siren], "reaction_seconds": 5, "camera": camera,
+             "speakers": ["media_player.living_room"], "voice": "tts.demo_tts_en"}
+call("POST", "/api/services/light/turn_on", {"entity_id": lamp, "rgb_color": [0, 0, 255]})
+call("POST", "/api/services/siren/turn_off", {"entity_id": siren})
+single(phones, **reactions)
+time.sleep(2)
+panel("/command", b'{"action":"clear"}', {"X-Miellat": "1"})
+login("before-bait")
+plain = wait("an alert below the chosen severity", pushed("« before-bait »"))
+assert "image" not in plain["data"] and "\n" in plain["message"], plain
+wait("the threat goes up", lambda: state("sensor.miellat_threat")["state"] == "suspicious")
+time.sleep(1)
+assert state(siren)["state"] == "off" and state(lamp)["attributes"]["rgb_color"] == [0, 0, 255], "reacted too early"
+probe = urllib.request.Request("http://miellat:8080/shell?id", headers={"User-Agent": "Nikto"})
+try:
+    urllib.request.urlopen(probe, timeout=10)
+except urllib.error.HTTPError as error:
+    assert error.code == 404
+wait("an attack tool is recognized", pushed("outil d'attaque"))
+wait("a web attack is recognized", pushed("faille d'enregistreur"))
+wait("the reaction ends", lambda: state(siren)["state"] == "on", 10)
+wait("the siren stops", lambda: state(siren)["state"] == "off")
+wait("the light goes back", lambda: state(lamp)["attributes"]["rgb_color"] == [0, 0, 255])
+time.sleep(1)
+with urllib.request.urlopen("http://miellat:8080/passwords.txt", timeout=10) as answer:
+    bait = answer.read().decode().split("password: ")[1].strip()
+login("backup", bait)
+alert = wait("the fake password is recognized", pushed("mot de passe piège"))
+assert alert["data"]["image"] == "/api/camera_proxy/" + camera, alert
+wait("the light turns red", lambda: state(lamp)["attributes"]["rgb_color"] == [255, 0, 0])
+wait("the siren is on", lambda: state(siren)["state"] == "on")
+wait("the speaker talks", lambda: state("media_player.living_room")["state"] == "playing")
+wait("the threat is an attack", lambda: state("sensor.miellat_threat")["state"] == "attack")
+login("backup", bait)
+wait("the light goes back", lambda: state(lamp)["attributes"]["rgb_color"] == [0, 0, 255])
+wait("the siren stops", lambda: state(siren)["state"] == "off")
+time.sleep(1.5)
+assert state(lamp)["attributes"]["rgb_color"] == [0, 0, 255] and not [
+    s for s in call("GET", "/api/states") if s["entity_id"].endswith("_before")], "leftovers"
+assert bait not in open("/log/sink").read(), "fake password leaked"
+single(phones)
+time.sleep(2)
+
 # An alert raised while Home Assistant restarts must not be lost.
 time.sleep(1.5)
 open("/log/restart", "w").close()
@@ -241,7 +287,7 @@ login("while-down")
 assert not pushed("« while-down »")()
 wait("an alert raised during a restart arrives afterwards", pushed("« while-down »"), 150)
 time.sleep(1)
-assert sum("« while-down »" in json.dumps(m, ensure_ascii=False) and m.get("push_token") == "push-test"
+assert sum("« while-down »" in m.get("message", "") and "tentative" in m["title"] and m.get("push_token") == "push-test"
            for m in sink()) == 1, "sent twice"
 assert not json.loads(panel("/data"))["late"]
 wait("sensors are back", lambda: int(state("sensor.miellat_alerts_7d")["state"]) > 0, 60)

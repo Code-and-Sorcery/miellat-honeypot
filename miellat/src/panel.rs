@@ -58,6 +58,9 @@ async fn answer(stream: TcpStream, hub: &Hub) -> Result<()> {
         ),
         ("GET", "/data") => ("200 OK", "application/json", hub.panel().to_string()),
         ("GET", "/alerts") => ("200 OK", "application/json", hub.alerts().to_string()),
+        ("GET", "/devices") => ("200 OK", "application/json", hub.devices().to_string()),
+        ("GET", "/miellat.json") => ("200 OK", "application/json", hub.alerts().to_string()),
+        ("GET", "/miellat.csv") => ("200 OK", "text/csv", hub.csv()),
         ("POST", "/command") if ours => {
             hub.command(&body, false);
             ("200 OK", "application/json", hub.panel().to_string())
