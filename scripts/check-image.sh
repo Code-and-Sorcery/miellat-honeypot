@@ -25,7 +25,11 @@ docker create --name "$name" ${security[@]+"${security[@]}"} -v "$name:/data" \
 docker cp -q "$data/options.json" "$name:/data/options.json"
 docker start "$name" >/dev/null
 sleep 2
-docker logs "$name" 2>&1 | grep -q "ready" || { docker logs "$name"; exit 1; }
+docker logs "$name" 2>&1 | grep -q "ready" || {
+  docker logs "$name"
+  sudo -n dmesg 2>/dev/null | grep 'apparmor="DENIED"' | tail -10 || true
+  exit 1
+}
 
 web=$(docker port "$name" 8080/tcp)
 curl -fsS "http://$web/" | grep -q NAS-Backup
@@ -44,6 +48,10 @@ docker stop -t 5 "$name" >/dev/null
 [ "$(docker inspect -f '{{.State.ExitCode}}' "$name")" = 0 ]
 docker cp -q "$name:/data/state/state.json" "$data/state.json"
 grep -q '"http":' "$data/state.json"
+if [ ${#security[@]} -gt 0 ]; then
+  # The profile must fit exactly: nothing the honeypot needs is refused.
+  if sudo dmesg | grep 'apparmor="DENIED"' | grep 'profile="honeypot"'; then exit 1; fi
+fi
 
 size=$(docker save "$image" | wc -c)
 echo "image: $((size / 1024)) KB, peak memory: $memory KB, user: $owner"

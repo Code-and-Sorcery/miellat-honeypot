@@ -7,6 +7,10 @@ profile honeypot flags=(attach_disconnected,mediate_deleted) {
   network inet dgram,
   network inet6 dgram,
 
+  # Private socket pair used to receive the stop signal.
+  network unix stream,
+  unix type=stream,
+
   # Only used at start, to stop being root.
   capability chown,
   capability setuid,
