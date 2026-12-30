@@ -15,7 +15,7 @@ jobs:
       packages: write
       id-token: write # keyless signature
     env:
-      IMAGE: ghcr.io/code-and-sorcery/home-assistant-honeypot
+      IMAGE: ghcr.io/code-and-sorcery/miellat-honeypot
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,12 +23,12 @@ jobs:
       - name: Check that every version number matches the tag
         run: |
           version="${GITHUB_REF_NAME#v}"
-          grep -qx "version: \"$version\"" honeypot/config.yaml
-          grep -qx "version = \"$version\"" honeypot/Cargo.toml
-          grep -q "^## $version" honeypot/CHANGELOG.md
+          grep -qx "version: \"$version\"" miellat/config.yaml
+          grep -qx "version = \"$version\"" miellat/Cargo.toml
+          grep -q "^## $version" miellat/CHANGELOG.md
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Tests
-        run: honeypot/coverage.sh
+        run: miellat/coverage.sh
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -38,7 +38,7 @@ jobs:
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         id: build
         with:
-          context: honeypot
+          context: miellat
           platforms: linux/arm64,linux/amd64
           push: true
           sbom: true

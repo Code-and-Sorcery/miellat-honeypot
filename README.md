@@ -1,14 +1,18 @@
 <p align="right"><b>English</b> · <a href="README.fr.md">Français</a></p>
 
-<h1 align="center">Home Assistant Honeypot</h1>
+<p align="center"><img alt="" src="docs/images/logo.svg" width="112"></p>
+
+<h1 align="center">Miellat</h1>
 
 <p align="center">
-  <b>An intruder trap for your home network, inside Home Assistant.</b><br>
+  <b>A honeypot for your home network, inside Home Assistant.</b><br>
   Fake services that nobody has a reason to touch. Someone does? You are told.
 </p>
 
+<p align="center"><sub>Miellat is honeydew: a “honey” that does not come from flowers, and attracts insects all the same.</sub></p>
+
 <p align="center">
-  <a href="https://github.com/Code-and-Sorcery/home-assistant-honeypot/actions/workflows/ci.yaml"><img alt="CI" src="https://github.com/Code-and-Sorcery/home-assistant-honeypot/actions/workflows/ci.yaml/badge.svg"></a>
+  <a href="https://github.com/Code-and-Sorcery/miellat-honeypot/actions/workflows/ci.yaml"><img alt="CI" src="https://github.com/Code-and-Sorcery/miellat-honeypot/actions/workflows/ci.yaml/badge.svg"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
   <img alt="Architectures: aarch64 and amd64" src="https://img.shields.io/badge/arch-aarch64%20%7C%20amd64-blue">
 </p>
@@ -58,9 +62,9 @@
 
 You need a Home Assistant installation with apps (Home Assistant OS), version 2025.10 or later.
 
-**1. Add the repository**, then install **Honeypot** from the app store.
+**1. Add the repository**, then install **Miellat** from the app store.
 
-[![Add the repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FCode-and-Sorcery%2Fhome-assistant-honeypot)
+[![Add the repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FCode-and-Sorcery%2Fmiellat-honeypot)
 
 **2. Start the app** and turn on **Show in sidebar**. The panel is ready.
 
@@ -73,7 +77,7 @@ test. It uses MQTT; without MQTT, it offers another way.
 <summary>The button does not work?</summary>
 
 In the app store of Home Assistant, menu **Repositories**, add
-`https://github.com/Code-and-Sorcery/home-assistant-honeypot`.
+`https://github.com/Code-and-Sorcery/miellat-honeypot`.
 </details>
 
 ## Decoys
@@ -89,23 +93,23 @@ The web page can also imitate a camera or a printer, or be replaced with your ow
 - It **detects**, it does not block anything.
 - It only sees what touches its decoys, not the rest of the network.
 
-Details, settings and limits: [documentation](honeypot/DOCS.md). For your automations: [API](docs/api.md).
+Details, settings and limits: [documentation](miellat/DOCS.md). For your automations: [API](docs/api.md).
 
 ## Development
 
 | Command | Checks |
 |---|---|
-| `honeypot/coverage.sh` | Format, lint, tests and 100 % coverage of lines and functions |
-| `scripts/check-image.sh honeypot:test` | Size, memory under load, root given up, AppArmor on Linux |
-| `scripts/check-homeassistant.sh honeypot:test` | Alerts, entities and blueprints in a real Home Assistant |
+| `miellat/coverage.sh` | Format, lint, tests and 100 % coverage of lines and functions |
+| `scripts/check-image.sh miellat:test` | Size, memory under load, root given up, AppArmor on Linux |
+| `scripts/check-homeassistant.sh miellat:test` | Alerts, entities and blueprints in a real Home Assistant |
 
 The English blueprints and dashboard come from `python3 scripts/translate.py`: edit the French files,
 then run it again. The documentation is translated by hand (`.fr.md` for French).
 
-Only Docker is needed. Test image: `docker build -t honeypot:test honeypot`.
+Only Docker is needed. Test image: `docker build -t miellat:test miellat`.
 
-To release: the same version in `honeypot/config.yaml`, `honeypot/Cargo.toml` and
-`honeypot/CHANGELOG.md` (and its French version), then a `vX.Y.Z` tag.
+To release: the same version in `miellat/config.yaml`, `miellat/Cargo.toml` and
+`miellat/CHANGELOG.md` (and its French version), then a `vX.Y.Z` tag.
 
 ## Later, maybe
 

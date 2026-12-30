@@ -9,17 +9,17 @@ Everything goes through MQTT. Messages are in JSON.
 
 | Topic | Direction | Content |
 |---|---|---|
-| `honeypot/event` | app → Home Assistant | Every alert |
-| `honeypot/state` | app → Home Assistant | The whole state, retained by the broker |
-| `honeypot/status` | app → Home Assistant | `online` or `offline` |
-| `honeypot/command` | Home Assistant → app | A command |
-| `honeypot/result` | app → Home Assistant | The answer to each command |
+| `miellat/event` | app → Home Assistant | Every alert |
+| `miellat/state` | app → Home Assistant | The whole state, retained by the broker |
+| `miellat/status` | app → Home Assistant | `online` or `offline` |
+| `miellat/command` | Home Assistant → app | A command |
+| `miellat/result` | app → Home Assistant | The answer to each command |
 
-`honeypot/notify` is reserved for the **Honeypot** blueprint: do not use it.
+`miellat/notify` is reserved for the **Miellat** blueprint: do not use it.
 
 ## Alerts
 
-The `event.honeypot_alert` entity carries the same fields as `honeypot/event`.
+The `event.miellat_alert` entity carries the same fields as `miellat/event`.
 
 | Field | Content |
 |---|---|
@@ -39,7 +39,7 @@ command. Always filter on `severity`, or a simple test will set off your siren.
 
 ## Commands
 
-Publish them to `honeypot/command`, **without** the “retain” option.
+Publish them to `miellat/command`, **without** the “retain” option.
 
 | Command | Effect |
 |---|---|
@@ -58,7 +58,7 @@ setting can only be changed in the configuration of the app.
 
 ### Answers
 
-Each command gets an answer on `honeypot/result`. Add a `request` field of your choice to recognize
+Each command gets an answer on `miellat/result`. Add a `request` field of your choice to recognize
 yours:
 
 ```json
@@ -75,7 +75,7 @@ Ignoring a device sends nothing, but it appears in the panel.
 
 ## State
 
-`honeypot/state` contains among others:
+`miellat/state` contains among others:
 
 | Field | Content |
 |---|---|
@@ -94,17 +94,17 @@ New fields may appear at any time. `api` only changes when an existing automatio
 
 | Entity | Role |
 |---|---|
-| `event.honeypot_alert` | Every alert |
-| `binary_sensor.honeypot_running` | The app is running |
-| `switch.honeypot_pause` | One-hour pause |
-| `switch.honeypot_decoy_<decoy>` | A decoy |
-| `sensor.honeypot_known_devices` | Number of ignored devices, list as an attribute |
-| `sensor.honeypot_alerts_24h`, `_alerts_7d`, `_alerts_<decoy>` | Counters |
-| `sensor.honeypot_last_alert`, `_last_ip`, `_last_severity` | Last alert |
-| `button.honeypot_test`, `_forget`, `_clear` | Test, alerts again for all devices, clear |
+| `event.miellat_alert` | Every alert |
+| `binary_sensor.miellat_running` | The app is running |
+| `switch.miellat_pause` | One-hour pause |
+| `switch.miellat_decoy_<decoy>` | A decoy |
+| `sensor.miellat_known_devices` | Number of ignored devices, list as an attribute |
+| `sensor.miellat_alerts_24h`, `_alerts_7d`, `_alerts_<decoy>` | Counters |
+| `sensor.miellat_last_alert`, `_last_ip`, `_last_severity` | Last alert |
+| `button.miellat_test`, `_forget`, `_clear` | Test, alerts again for all devices, clear |
 
 *Clear* and the decoys whose port is closed by default are disabled: enable them in the page of the
-**Honeypot** device.
+**Miellat** device.
 
 ## Examples
 
@@ -113,7 +113,7 @@ Act when an attack is serious:
 ```yaml
 triggers:
   - trigger: mqtt
-    topic: honeypot/event
+    topic: miellat/event
 conditions:
   - "{{ trigger.payload_json.severity == 'critical' }}"
 actions:
@@ -130,9 +130,9 @@ Ignore a network scanner while it runs:
 actions:
   - action: mqtt.publish
     data:
-      topic: honeypot/command
+      topic: miellat/command
       payload: '{"action": "ignore", "ip": "192.168.1.20", "minutes": 30}'
 ```
 
-Add a “Warn the house” button to notifications: in the **Honeypot** automation, open **Options**, fill
+Add a “Warn the house” button to notifications: in the **Miellat** automation, open **Options**, fill
 in **Your own button**, then choose its actions. The variables `ip` and `device` can be used there.

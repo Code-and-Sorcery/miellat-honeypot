@@ -1,0 +1,50 @@
+# Written by scripts/translate.py from miellat.yaml: do not edit.
+title: Miellat
+path: miellat
+icon: mdi:beehive-outline
+type: sections
+sections:
+  - type: grid
+    cards:
+      - type: heading
+        heading: Miellat
+      - type: tile
+        entity: binary_sensor.miellat_running
+        name: State
+      - type: tile
+        entity: sensor.miellat_last_severity
+        name: Last severity
+      - type: tile
+        entity: sensor.miellat_alerts_24h
+        name: Alerts 24 h
+      - type: tile
+        entity: sensor.miellat_alerts_7d
+        name: Alerts 7 days
+      - type: tile
+        entity: sensor.miellat_last_alert
+        name: Last alert
+      - type: tile
+        entity: sensor.miellat_last_ip
+        name: Last address
+  - type: grid
+    cards:
+      - type: heading
+        heading: Details
+      - type: markdown
+        grid_options:
+          columns: full
+        content: >-
+          {{ state_attr('sensor.miellat_last_alert', 'message') or 'No alert yet.' }}
+      - type: history-graph
+        hours_to_show: 168
+        entities:
+          - entity: sensor.miellat_alerts_24h
+            name: Alerts over 24 h
+        grid_options:
+          columns: full
+      - type: tile
+        entity: button.miellat_test
+        name: Send a test
+      - type: tile
+        entity: sensor.miellat_known_devices
+        name: Ignored devices

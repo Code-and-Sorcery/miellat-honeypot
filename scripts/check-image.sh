@@ -5,14 +5,14 @@ cd "$(dirname "$0")/.."
 image=$1
 max_image_mb=10
 max_memory_kb=10240
-name="honeypot-check-$$"
+name="miellat-check-$$"
 data=$(mktemp -d)
 trap 'docker rm -f "$name" >/dev/null 2>&1; docker volume rm "$name" >/dev/null 2>&1 || true; rm -rf "$data"' EXIT
 
 security=()
 if [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null; then
-  sudo apparmor_parser -r honeypot/apparmor.txt
-  security=(--security-opt apparmor=honeypot)
+  sudo apparmor_parser -r miellat/apparmor.txt
+  security=(--security-opt apparmor=miellat)
   echo "AppArmor profile: loaded"
 else
   echo "AppArmor profile: not available here, not tested"
@@ -50,7 +50,7 @@ docker cp -q "$name:/data/state/state.json" "$data/state.json"
 grep -q '"http":' "$data/state.json"
 if [ ${#security[@]} -gt 0 ]; then
   # The profile must fit exactly: nothing the honeypot needs is refused.
-  if sudo dmesg | grep 'apparmor="DENIED"' | grep 'profile="honeypot"'; then exit 1; fi
+  if sudo dmesg | grep 'apparmor="DENIED"' | grep 'profile="miellat"'; then exit 1; fi
 fi
 
 size=$(docker save "$image" | wc -c)

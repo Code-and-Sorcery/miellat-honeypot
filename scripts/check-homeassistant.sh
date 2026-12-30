@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 image=$1
-id="honeypot-ha-$$"
+id="miellat-ha-$$"
 dir=$(mktemp -d)
 cleanup() {
   docker rm -f "$id-ha" "$id-mqtt" "$id-sink" "$id-app" >/dev/null 2>&1 || true
@@ -29,8 +29,8 @@ docker run -d --name "$id-sink" --network "$id" --network-alias sink --network-a
 docker run -d --name "$id-ha" --network "$id" --network-alias homeassistant \
   -v "$dir/config:/config" "${HA_IMAGE:-ghcr.io/home-assistant/home-assistant:stable}" >/dev/null
 docker volume create "$id" >/dev/null
-docker create --name "$id-app" --network "$id" --network-alias honeypot -v "$id:/data" \
-  -e SUPERVISOR_TOKEN=test-token -e HONEYPOT_SUPERVISOR=http://supervisor:8000 "$image" >/dev/null
+docker create --name "$id-app" --network "$id" --network-alias miellat -v "$id:/data" \
+  -e SUPERVISOR_TOKEN=test-token -e MIELLAT_SUPERVISOR=http://supervisor:8000 "$image" >/dev/null
 docker cp -q "$dir/options.json" "$id-app:/data/options.json"
 docker start "$id-app" >/dev/null
 
@@ -54,4 +54,4 @@ if ! docker run --rm --network "$id" --ip 172.30.32.2 -v "$PWD/scripts/ha:/t:ro"
   echo "--- phone"; tail -5 "$dir/log/sink"
   exit 1
 fi
-docker logs "$id-ha" 2>&1 | grep -iE '(error|warning).*(honeypot|blueprint|mqtt|template)' | sort -u || true
+docker logs "$id-ha" 2>&1 | grep -iE '(error|warning).*(miellat|honeypot|blueprint|mqtt|template)' | sort -u || true

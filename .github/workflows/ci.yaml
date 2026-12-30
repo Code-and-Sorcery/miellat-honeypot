@@ -24,7 +24,7 @@ jobs:
       - name: English blueprints match the French ones
         run: python3 scripts/translate.py --check
       - name: Format, lint, tests and 100 % coverage (as root, like in Home Assistant)
-        run: honeypot/coverage.sh
+        run: miellat/coverage.sh
 
   dependencies:
     runs-on: ubuntu-24.04
@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
-          manifest-path: honeypot/Cargo.toml
+          manifest-path: miellat/Cargo.toml
 
   image:
     runs-on: ubuntu-24.04
@@ -45,8 +45,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Build
-        run: docker build -t honeypot:test honeypot
+        run: docker build -t miellat:test miellat
       - name: Run with the AppArmor profile, check size, memory and alerts
-        run: scripts/check-image.sh honeypot:test
+        run: scripts/check-image.sh miellat:test
       - name: Alerts, entities and blueprints in a real Home Assistant
-        run: scripts/check-homeassistant.sh honeypot:test
+        run: scripts/check-homeassistant.sh miellat:test

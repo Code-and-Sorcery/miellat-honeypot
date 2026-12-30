@@ -24,7 +24,7 @@ def wait(what, check, seconds=30):
             if value:
                 print("ok:", what, flush=True)
                 return value
-        except (urllib.error.URLError, OSError, KeyError):
+        except (urllib.error.URLError, OSError, LookupError):
             pass
         time.sleep(0.3)
     sys.exit(f"FAILED: {what}")
@@ -82,41 +82,41 @@ for _ in range(5):
             sys.exit(f"MQTT form refused: {error.read().decode()} {json.dumps(flow)}")
 assert flow["type"] == "create_entry", flow
 
-wait("entities appear", lambda: state("binary_sensor.honeypot_running")["state"] == "on")
-known = {s["entity_id"] for s in call("GET", "/api/states") if "honeypot" in s["entity_id"]}
+wait("entities appear", lambda: state("binary_sensor.miellat_running")["state"] == "on")
+known = {s["entity_id"] for s in call("GET", "/api/states") if "miellat" in s["entity_id"]}
 print("entities:", *sorted(known))
-expected = {"event.honeypot_alert", "button.honeypot_test", "button.honeypot_forget", "switch.honeypot_pause",
-            "switch.honeypot_decoy_http", "switch.honeypot_decoy_ftp", "switch.honeypot_decoy_telnet"} | {
-    "sensor.honeypot_" + n for n in ("last_alert", "last_ip", "last_severity", "alerts_24h", "alerts_7d",
+expected = {"event.miellat_alert", "button.miellat_test", "button.miellat_forget", "switch.miellat_pause",
+            "switch.miellat_decoy_http", "switch.miellat_decoy_ftp", "switch.miellat_decoy_telnet"} | {
+    "sensor.miellat_" + n for n in ("last_alert", "last_ip", "last_severity", "alerts_24h", "alerts_7d",
                                      "known_devices", "alerts_http", "alerts_ftp", "alerts_telnet")}
 assert expected <= known, expected - known
 
 def panel(path, body=None, headers={}):
-    request = urllib.request.Request("http://honeypot:8099" + path, body, headers)
+    request = urllib.request.Request("http://miellat:8099" + path, body, headers)
     with urllib.request.urlopen(request, timeout=10) as answer:
         return answer.read().decode()
 
 
 def language(code):
     """What the panel does when it is opened in Home Assistant."""
-    panel("/command", json.dumps({"action": "language", "language": code}).encode(), {"X-Honeypot": "1"})
+    panel("/command", json.dumps({"action": "language", "language": code}).encode(), {"X-Miellat": "1"})
 
 
 def name(entity):
     return state(entity)["attributes"]["friendly_name"]
 
 
-assert name("button.honeypot_test") == "Honeypot Send test alert", "English comes first"
+assert name("button.miellat_test") == "Miellat Send test alert", "English comes first"
 language("fr")
-wait("entities follow the language", lambda: name("button.honeypot_test") == "Honeypot Envoyer une alerte de test")
-call("POST", "/api/services/button/press", {"entity_id": "button.honeypot_test"})
+wait("entities follow the language", lambda: name("button.miellat_test") == "Miellat Envoyer une alerte de test")
+call("POST", "/api/services/button/press", {"entity_id": "button.miellat_test"})
 wait("the test button reaches the phone", sent("Alerte de test"))
 
 
 def login(user):
     ftp = ftplib.FTP()
     try:
-        ftp.connect("honeypot", 2121, timeout=10)
+        ftp.connect("miellat", 2121, timeout=10)
         ftp.login(user, "secret-word")
     except (ftplib.error_perm, EOFError, ConnectionResetError):  # Refused, or decoy turned off.
         pass
@@ -124,27 +124,27 @@ def login(user):
 
 login("intruder")
 alert = wait("a login attempt reaches the phone", sent("« intruder »"))
-assert alert["title"] == "Honeypot : tentative d'identification", alert
+assert alert["title"] == "Miellat : tentative d'identification", alert
 buttons = alert["data"]["actions"]
 assert len(buttons) == 2, alert
 wait("extra actions run", sent('"extra": "high'))
 assert not sent('"extra": "low')(), "extra action for a simple connection"
-wait("counters follow", lambda: int(state("sensor.honeypot_alerts_24h")["state"]) >= 2)
-assert state("sensor.honeypot_last_severity")["state"] == "high"
-assert "intruder" in state("sensor.honeypot_last_alert")["attributes"]["message"]
-assert state("event.honeypot_alert")["attributes"]["event_type"] == "login_attempt"
+wait("counters follow", lambda: int(state("sensor.miellat_alerts_24h")["state"]) >= 2)
+assert state("sensor.miellat_last_severity")["state"] == "high"
+assert "intruder" in state("sensor.miellat_last_alert")["attributes"]["message"]
+assert state("event.miellat_alert")["attributes"]["event_type"] == "login_attempt"
 
 # Buttons of other notifications, or a malformed address, must do nothing.
-for other in ("OTHER_APP_BUTTON", "HONEYPOT_KNOWN_", 'HONEYPOT_KNOWN_1.2.3.4","x":"'):
+for other in ("OTHER_APP_BUTTON", "MIELLAT_KNOWN_", 'MIELLAT_KNOWN_1.2.3.4","x":"'):
     call("POST", "/api/events/mobile_app_notification_action", {"action": other})
 time.sleep(1)
-assert state("sensor.honeypot_known_devices")["state"] == "0"
+assert state("sensor.miellat_known_devices")["state"] == "0"
 call("POST", "/api/events/mobile_app_notification_action", {"action": buttons[1]["action"]})
-wait("'always ignore' button works", lambda: state("sensor.honeypot_known_devices")["state"] == "1")
+wait("'always ignore' button works", lambda: state("sensor.miellat_known_devices")["state"] == "1")
 
 
 def total():
-    return int(state("sensor.honeypot_alerts_24h")["state"])
+    return int(state("sensor.miellat_alerts_24h")["state"])
 
 
 def silent(user):
@@ -157,8 +157,8 @@ def silent(user):
 
 
 assert silent("known"), "an ignored device still raises alerts"
-call("POST", "/api/services/button/press", {"entity_id": "button.honeypot_forget"})
-wait("'forget' button works", lambda: state("sensor.honeypot_known_devices")["state"] == "0")
+call("POST", "/api/services/button/press", {"entity_id": "button.miellat_forget"})
+wait("'forget' button works", lambda: state("sensor.miellat_known_devices")["state"] == "0")
 assert not silent("forgotten"), "alerts do not come back"
 call("POST", "/api/events/mobile_app_notification_action", {"action": buttons[0]["action"]})
 assert silent("muted"), "'ignore' button does not work"
@@ -195,7 +195,7 @@ def register(name, token):
 
 def single(phone, **more):
     call("POST", "/api/config/automation/config/single", {"alias": "single", "use_blueprint": {
-        "path": "honeypot/honeypot.yaml", "input": {"phone": phone, "offline_minutes": 0.1, **more, "extra_actions": [
+        "path": "miellat/miellat.yaml", "input": {"phone": phone, "offline_minutes": 0.1, **more, "extra_actions": [
             {"action": "rest_command.sink", "data": {"payload": {"single": "{{ severity }} {{ ip }}"}}}]}}})
 
 
@@ -210,14 +210,14 @@ def pushed(text, token="push-test"):
                          and text in json.dumps(m, ensure_ascii=False)), None)
 
 
-panel("/command", b'{"action":"test"}', {"X-Honeypot": "1"})
+panel("/command", b'{"action":"test"}', {"X-Miellat": "1"})
 wait("the test reaches the chosen phone", pushed("Alerte de test"))
 wait("the panel knows that the automation works", lambda: json.loads(panel("/data"))["linked"])
 assert not pushed("Alerte de test", "push-second")(), "a phone that was not chosen"
 single(phones, button_title="Bloquer", button_actions=[
     {"action": "rest_command.sink", "data": {"payload": {"custom": "{{ ip }}"}}}])
 time.sleep(2)
-panel("/command", b'{"action":"forget"}', {"X-Honeypot": "1"})
+panel("/command", b'{"action":"forget"}', {"X-Miellat": "1"})
 login("single")
 alert = wait("a login attempt reaches the chosen phone", pushed("« single »"))
 second = wait("and the second one", pushed("« single »", "push-second"))
@@ -231,7 +231,7 @@ wait("the user's own button runs their actions", sent('"custom": "' + address))
 call("POST", "/api/events/mobile_app_notification_action", {"action": buttons[1]["action"]})
 ignored = wait("'always ignore' button works there too", lambda: json.loads(panel("/data"))["ignored"])
 assert ignored[0]["minutes"] is None, ignored
-panel("/command", json.dumps({"action": "watch", "ip": ignored[0]["ip"]}).encode(), {"X-Honeypot": "1"})
+panel("/command", json.dumps({"action": "watch", "ip": ignored[0]["ip"]}).encode(), {"X-Miellat": "1"})
 
 # An alert raised while Home Assistant restarts must not be lost.
 time.sleep(1.5)
@@ -244,12 +244,12 @@ time.sleep(1)
 assert sum("« while-down »" in json.dumps(m, ensure_ascii=False) and m.get("push_token") == "push-test"
            for m in sink()) == 1, "sent twice"
 assert not json.loads(panel("/data"))["late"]
-wait("sensors are back", lambda: int(state("sensor.honeypot_alerts_7d")["state"]) > 0, 60)
+wait("sensors are back", lambda: int(state("sensor.miellat_alerts_7d")["state"]) > 0, 60)
 
 # Everything can be driven from Home Assistant, and whatever lowers the protection is told.
-call("POST", "/api/services/button/press", {"entity_id": "button.honeypot_forget"})
-for entity, off, message in (("switch.honeypot_pause", "turn_on", "en pause pendant 60 min"),
-                             ("switch.honeypot_decoy_ftp", "turn_off", "Leurre FTP coupé")):
+call("POST", "/api/services/button/press", {"entity_id": "button.miellat_forget"})
+for entity, off, message in (("switch.miellat_pause", "turn_on", "en pause pendant 60 min"),
+                             ("switch.miellat_decoy_ftp", "turn_off", "Leurre FTP coupé")):
     before = state(entity)["state"]
     call("POST", "/api/services/switch/" + off, {"entity_id": entity})
     wait(f"{entity} answers", lambda: state(entity)["state"] != before)
@@ -258,10 +258,10 @@ for entity, off, message in (("switch.honeypot_pause", "turn_on", "en pause pend
     call("POST", "/api/services/switch/toggle", {"entity_id": entity})
     wait(f"{entity} goes back", lambda: state(entity)["state"] == before)
     assert not silent("back"), entity
-call("POST", "/api/services/mqtt/publish", {"topic": "honeypot/command", "payload": json.dumps(
+call("POST", "/api/services/mqtt/publish", {"topic": "miellat/command", "payload": json.dumps(
     {"action": "ignore", "ip": buttons[0]["action"].split("_")[2], "minutes": 60})})
 wait("the ignored list has its end", lambda: state(
-    "sensor.honeypot_known_devices")["attributes"]["ignored"][0]["until"])
+    "sensor.miellat_known_devices")["attributes"]["ignored"][0]["until"])
 
 call("POST", "/api/services/automation/trigger", {"entity_id": "automation.weekly"})
 wait("weekly summary is sent", sent("alerte(s) en 7 jours"))
@@ -269,28 +269,28 @@ wait("weekly summary is sent", sent("alerte(s) en 7 jours"))
 time.sleep(1.5)
 language("en")
 wait("the language reaches Home Assistant",
-     lambda: state("binary_sensor.honeypot_running")["attributes"]["language"] == "en")
-panel("/command", b'{"action":"forget"}', {"X-Honeypot": "1"})
+     lambda: state("binary_sensor.miellat_running")["attributes"]["language"] == "en")
+panel("/command", b'{"action":"forget"}', {"X-Miellat": "1"})
 login("english")
 alert = wait("alerts are in English", pushed('username \\"english\\"'))
 assert [b["title"] for b in alert["data"]["actions"]][:2] == ["Ignore for 1 h", "Always ignore"], alert
-for file, inputs in {"honeypot_en": {"phone": phones}, "alert_en": {"webhook_id": "en-alert"},
+for file, inputs in {"miellat_en": {"phone": phones}, "alert_en": {"webhook_id": "en-alert"},
                      "silence_en": {"webhook_id": "en-beat"}, "summary_en": {"notify_action": "script.sink"}}.items():
     call("POST", "/api/config/automation/config/" + file, {"alias": file, "use_blueprint": {
-        "path": f"honeypot/{file}.yaml", "input": inputs}})
+        "path": f"miellat/{file}.yaml", "input": inputs}})
     wait(f"{file} is valid", lambda: state("automation." + file)["state"] == "on")
 call("POST", "/api/services/automation/trigger", {"entity_id": "automation.summary_en"})
 wait("the English summary is sent", sent("alert(s) in 7 days"))
-for file in ("honeypot_en", "alert_en", "silence_en", "summary_en"):
+for file in ("miellat_en", "alert_en", "silence_en", "summary_en"):
     call("DELETE", "/api/config/automation/config/" + file)
 language("fr")
-wait("back to French", lambda: state("binary_sensor.honeypot_running")["attributes"]["language"] == "fr")
+wait("back to French", lambda: state("binary_sensor.miellat_running")["attributes"]["language"] == "fr")
 
-panel("/reset", b"", {"X-Honeypot": "1"})
+panel("/reset", b"", {"X-Miellat": "1"})
 wait("the panel clears the counters", lambda: total() == 0)
 assert not sent("secret-word")(), "password leaked"
 open("/log/stop", "w").close()
-wait("stopping is noticed over MQTT", lambda: state("binary_sensor.honeypot_running")["state"] == "off")
+wait("stopping is noticed over MQTT", lambda: state("binary_sensor.miellat_running")["state"] == "off")
 wait("silence is reported", sent("ne répond plus"))
 for token in ("push-test", "push-second"):
     wait(f"the single automation reports it to {token}", pushed("ne répond plus", token))

@@ -20,7 +20,7 @@ automation manual:
   - id: alert
     alias: alert
     use_blueprint:
-      path: honeypot/alerte.yaml
+      path: miellat/alerte.yaml
       input:
         webhook_id: test-alert
         notify_action: script.sink
@@ -32,10 +32,10 @@ automation manual:
   - id: silence
     alias: silence
     use_blueprint:
-      path: honeypot/silence.yaml
+      path: miellat/silence.yaml
       input: {webhook_id: test-beat, notify_action: script.sink, minutes: 0.2}
   - id: weekly
     alias: weekly
     use_blueprint:
-      path: honeypot/resume.yaml
+      path: miellat/resume.yaml
       input: {notify_action: script.sink}

@@ -1,14 +1,18 @@
 <p align="right"><a href="README.md">English</a> · <b>Français</b></p>
 
-<h1 align="center">Home Assistant Honeypot</h1>
+<p align="center"><img alt="" src="docs/images/logo.svg" width="112"></p>
+
+<h1 align="center">Miellat</h1>
 
 <p align="center">
-  <b>Un piège à intrus pour votre réseau domestique, dans Home Assistant.</b><br>
+  <b>Un honeypot, ou piège à intrus, pour votre réseau domestique, dans Home Assistant.</b><br>
   De faux services que personne n'a de raison de toucher. Quelqu'un y touche ? Vous êtes prévenu.
 </p>
 
+<p align="center"><sub>Le miellat est un « miel » qui ne vient pas des fleurs, et qui attire quand même les insectes.</sub></p>
+
 <p align="center">
-  <a href="https://github.com/Code-and-Sorcery/home-assistant-honeypot/actions/workflows/ci.yaml"><img alt="CI" src="https://github.com/Code-and-Sorcery/home-assistant-honeypot/actions/workflows/ci.yaml/badge.svg"></a>
+  <a href="https://github.com/Code-and-Sorcery/miellat-honeypot/actions/workflows/ci.yaml"><img alt="CI" src="https://github.com/Code-and-Sorcery/miellat-honeypot/actions/workflows/ci.yaml/badge.svg"></a>
   <a href="LICENSE"><img alt="Licence MIT" src="https://img.shields.io/badge/licence-MIT-blue"></a>
   <img alt="Architectures : aarch64 et amd64" src="https://img.shields.io/badge/arch-aarch64%20%7C%20amd64-blue">
 </p>
@@ -58,9 +62,9 @@
 
 Il faut une installation de Home Assistant avec des apps (Home Assistant OS), en version 2025.10 ou plus.
 
-**1. Ajoutez le dépôt**, puis installez **Honeypot** depuis la boutique d'apps.
+**1. Ajoutez le dépôt**, puis installez **Miellat** depuis la boutique d'apps.
 
-[![Ajouter le dépôt](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FCode-and-Sorcery%2Fhome-assistant-honeypot)
+[![Ajouter le dépôt](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FCode-and-Sorcery%2Fmiellat-honeypot)
 
 **2. Démarrez l'app** et activez **Afficher dans la barre latérale**. Le panneau est prêt.
 
@@ -73,7 +77,7 @@ votre téléphone, envoyez un test. Il utilise MQTT ; sans MQTT, il propose une 
 <summary>Le bouton ne fonctionne pas ?</summary>
 
 Dans la boutique d'apps de Home Assistant, menu **Dépôts**, ajoutez
-`https://github.com/Code-and-Sorcery/home-assistant-honeypot`.
+`https://github.com/Code-and-Sorcery/miellat-honeypot`.
 </details>
 
 ## Les leurres
@@ -89,23 +93,23 @@ La page web peut aussi imiter une caméra ou une imprimante, ou être remplacée
 - Il **détecte**, il ne bloque rien.
 - Il ne voit que ce qui touche ses leurres, pas le reste du réseau.
 
-Détails, réglages et limites : [documentation](honeypot/DOCS.fr.md). Pour vos automatisations : [API](docs/api.fr.md).
+Détails, réglages et limites : [documentation](miellat/DOCS.fr.md). Pour vos automatisations : [API](docs/api.fr.md).
 
 ## Développement
 
 | Commande | Vérifie |
 |---|---|
-| `honeypot/coverage.sh` | Format, lint, tests et couverture de 100 % des lignes et fonctions |
-| `scripts/check-image.sh honeypot:test` | Taille, mémoire sous charge, abandon de root, AppArmor sous Linux |
-| `scripts/check-homeassistant.sh honeypot:test` | Alertes, entités et blueprints dans un vrai Home Assistant |
+| `miellat/coverage.sh` | Format, lint, tests et couverture de 100 % des lignes et fonctions |
+| `scripts/check-image.sh miellat:test` | Taille, mémoire sous charge, abandon de root, AppArmor sous Linux |
+| `scripts/check-homeassistant.sh miellat:test` | Alertes, entités et blueprints dans un vrai Home Assistant |
 
 Les blueprints et le tableau de bord en anglais viennent de `python3 scripts/translate.py` : modifiez les
 fichiers français, puis relancez-le. La documentation se traduit à la main (`.fr.md` pour le français).
 
-Seul Docker est nécessaire. Image de test : `docker build -t honeypot:test honeypot`.
+Seul Docker est nécessaire. Image de test : `docker build -t miellat:test miellat`.
 
-Pour publier : même version dans `honeypot/config.yaml`, `honeypot/Cargo.toml` et
-`honeypot/CHANGELOG.md` (et sa version française), puis un tag `vX.Y.Z`.
+Pour publier : même version dans `miellat/config.yaml`, `miellat/Cargo.toml` et
+`miellat/CHANGELOG.md` (et sa version française), puis un tag `vX.Y.Z`.
 
 ## Plus tard, peut-être
 

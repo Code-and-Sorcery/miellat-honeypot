@@ -9,17 +9,17 @@ Tout passe par MQTT. Les messages sont en JSON.
 
 | Sujet | Sens | Contenu |
 |---|---|---|
-| `honeypot/event` | app → Home Assistant | Chaque alerte |
-| `honeypot/state` | app → Home Assistant | L'état complet, conservé par le serveur MQTT |
-| `honeypot/status` | app → Home Assistant | `online` ou `offline` |
-| `honeypot/command` | Home Assistant → app | Une commande |
-| `honeypot/result` | app → Home Assistant | La réponse à chaque commande |
+| `miellat/event` | app → Home Assistant | Chaque alerte |
+| `miellat/state` | app → Home Assistant | L'état complet, conservé par le serveur MQTT |
+| `miellat/status` | app → Home Assistant | `online` ou `offline` |
+| `miellat/command` | Home Assistant → app | Une commande |
+| `miellat/result` | app → Home Assistant | La réponse à chaque commande |
 
-`honeypot/notify` est réservé au blueprint **Honeypot** : ne vous en servez pas.
+`miellat/notify` est réservé au blueprint **Miellat** : ne vous en servez pas.
 
 ## Alertes
 
-L'entité `event.honeypot_alert` porte les mêmes champs que `honeypot/event`.
+L'entité `event.miellat_alert` porte les mêmes champs que `miellat/event`.
 
 | Champ | Contenu |
 |---|---|
@@ -39,7 +39,7 @@ commande système. Filtrez toujours sur `severity`, sinon un simple test déclen
 
 ## Commandes
 
-À publier sur `honeypot/command`, **sans** l'option « retain ».
+À publier sur `miellat/command`, **sans** l'option « retain ».
 
 | Commande | Effet |
 |---|---|
@@ -58,7 +58,7 @@ changent que dans la configuration de l'app.
 
 ### Réponses
 
-Chaque commande reçoit une réponse sur `honeypot/result`. Ajoutez un champ `request` de votre choix pour
+Chaque commande reçoit une réponse sur `miellat/result`. Ajoutez un champ `request` de votre choix pour
 reconnaître la vôtre :
 
 ```json
@@ -75,7 +75,7 @@ choisie. Ignorer un appareil n'envoie rien, mais il apparaît dans le panneau.
 
 ## État
 
-`honeypot/state` contient notamment :
+`miellat/state` contient notamment :
 
 | Champ | Contenu |
 |---|---|
@@ -95,17 +95,17 @@ risque de ne plus fonctionner.
 
 | Entité | Rôle |
 |---|---|
-| `event.honeypot_alert` | Chaque alerte |
-| `binary_sensor.honeypot_running` | L'app fonctionne |
-| `switch.honeypot_pause` | Pause d'une heure |
-| `switch.honeypot_decoy_<leurre>` | Un leurre |
-| `sensor.honeypot_known_devices` | Nombre d'appareils ignorés, liste en attribut |
-| `sensor.honeypot_alerts_24h`, `_alerts_7d`, `_alerts_<leurre>` | Compteurs |
-| `sensor.honeypot_last_alert`, `_last_ip`, `_last_severity` | Dernière alerte |
-| `button.honeypot_test`, `_forget`, `_clear` | Test, réactiver tous les appareils, effacer |
+| `event.miellat_alert` | Chaque alerte |
+| `binary_sensor.miellat_running` | L'app fonctionne |
+| `switch.miellat_pause` | Pause d'une heure |
+| `switch.miellat_decoy_<leurre>` | Un leurre |
+| `sensor.miellat_known_devices` | Nombre d'appareils ignorés, liste en attribut |
+| `sensor.miellat_alerts_24h`, `_alerts_7d`, `_alerts_<leurre>` | Compteurs |
+| `sensor.miellat_last_alert`, `_last_ip`, `_last_severity` | Dernière alerte |
+| `button.miellat_test`, `_forget`, `_clear` | Test, réactiver tous les appareils, effacer |
 
 *Effacer* et les leurres dont le port est fermé d'origine sont désactivés : activez-les dans la page de
-l'appareil **Honeypot**.
+l'appareil **Miellat**.
 
 ## Exemples
 
@@ -114,7 +114,7 @@ Agir quand une attaque est sérieuse :
 ```yaml
 triggers:
   - trigger: mqtt
-    topic: honeypot/event
+    topic: miellat/event
 conditions:
   - "{{ trigger.payload_json.severity == 'critical' }}"
 actions:
@@ -131,10 +131,10 @@ Ignorer un scanner réseau le temps de son passage :
 actions:
   - action: mqtt.publish
     data:
-      topic: honeypot/command
+      topic: miellat/command
       payload: '{"action": "ignore", "ip": "192.168.1.20", "minutes": 30}'
 ```
 
-Ajouter un bouton « Prévenir la maison » aux notifications : dans l'automatisation **Honeypot**, ouvrez
+Ajouter un bouton « Prévenir la maison » aux notifications : dans l'automatisation **Miellat**, ouvrez
 **Options**, remplissez **Bouton à vous**, puis choisissez ses actions. Les variables `ip` et `device` y
 sont utilisables.

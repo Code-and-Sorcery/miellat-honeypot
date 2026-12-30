@@ -5,31 +5,31 @@ Usage: python3 scripts/translate.py [--check]
 import pathlib, sys
 
 ROOT = pathlib.Path(__file__).parent.parent
-BLUEPRINTS = "blueprints/automation/honeypot/"
+BLUEPRINTS = "blueprints/automation/miellat/"
 FILES = {
-    BLUEPRINTS + "honeypot.yaml": BLUEPRINTS + "honeypot_en.yaml",
+    BLUEPRINTS + "miellat.yaml": BLUEPRINTS + "miellat_en.yaml",
     BLUEPRINTS + "alerte.yaml": BLUEPRINTS + "alert_en.yaml",
     BLUEPRINTS + "silence.yaml": BLUEPRINTS + "silence_en.yaml",
     BLUEPRINTS + "resume.yaml": BLUEPRINTS + "summary_en.yaml",
-    "dashboard/honeypot.yaml": "dashboard/honeypot_en.yaml",
+    "dashboard/miellat.yaml": "dashboard/miellat_en.yaml",
 }
 # Already in both languages: must not be translated.
 KEEP = [
-    "'Honeypot : arrêté' if french", "\"L'app Honeypot ne répond plus. Vérifiez qu'elle est démarrée.\" if french",
+    "'Miellat : arrêté' if french", "\"L'app Miellat ne répond plus. Vérifiez qu'elle est démarrée.\" if french",
     "'Ignorer 1 h' if french", "'Toujours ignorer' if french",
 ]
 WORDS = {
     # Names and descriptions. A line break in the source is part of the key.
     "Prévient sur votre téléphone quand quelqu'un touche au honeypot, ou quand le honeypot\n    s'arrête. Choisissez un ou plusieurs téléphones, enregistrez : c'est tout. Nécessite MQTT.":
         "Tells your phone when someone touches the honeypot, or when the honeypot stops.\n    Choose one or more phones, save: that is all. Needs MQTT.",
-    "Prévient quand quelqu'un touche au honeypot, sans MQTT. Copiez l'ID de webhook\n    affiché par le panneau de l'app. Avec MQTT, préférez le blueprint « Honeypot ».":
-        "Tells you when someone touches the honeypot, without MQTT. Copy the webhook ID\n    shown by the panel of the app. With MQTT, prefer the “Honeypot” blueprint.",
+    "Prévient quand quelqu'un touche au honeypot, sans MQTT. Copiez l'ID de webhook\n    affiché par le panneau de l'app. Avec MQTT, préférez le blueprint « Miellat ».":
+        "Tells you when someone touches the honeypot, without MQTT. Copy the webhook ID\n    shown by the panel of the app. With MQTT, prefer the “Miellat” blueprint.",
     "Prévient quand le honeypot ne donne plus signe de vie : un honeypot en panne\n    ressemble à un réseau sain. L'app envoie un signal toutes les 5 minutes.":
         "Tells you when the honeypot gives no sign of life: a broken honeypot looks like\n    a healthy network. The app sends a signal every 5 minutes.",
     "Envoie le nombre d'alertes de la semaine. Nécessite les entités MQTT.":
         "Sends the number of alerts of the week. Needs the MQTT entities.",
-    "Honeypot - Résumé hebdomadaire": "Honeypot - Weekly summary",
-    "Honeypot - Alerte": "Honeypot - Alert",
+    "Miellat - Résumé hebdomadaire": "Miellat - Weekly summary",
+    "Miellat - Alerte": "Miellat - Alert",
     "Téléphones à prévenir": "Phones to notify",
     "Un ou plusieurs appareils sur lesquels l'app mobile Home Assistant est installée.":
         "One or more devices with the Home Assistant mobile app.",
@@ -65,10 +65,10 @@ WORDS = {
     "Vendredi": "Friday", "Samedi": "Saturday", "Dimanche": "Sunday",
     # Notifications.
     "'Ignorer 1 h'": "'Ignore for 1 h'", "'Toujours ignorer'": "'Always ignore'",
-    "Honeypot : plus de signal": "Honeypot: no more signal",
-    "message: L'app Honeypot ne répond plus. Vérifiez qu'elle est démarrée.": "message: The Honeypot app no longer answers. Check that it is started.",
-    "Honeypot : résumé de la semaine": "Honeypot: summary of the week",
-    "Honeypot indisponible : aucun chiffre cette semaine.": "Honeypot unavailable: no figures this week.",
+    "Miellat : plus de signal": "Miellat: no more signal",
+    "message: L'app Miellat ne répond plus. Vérifiez qu'elle est démarrée.": "message: The Miellat app no longer answers. Check that it is started.",
+    "Miellat : résumé de la semaine": "Miellat: summary of the week",
+    "Miellat indisponible : aucun chiffre cette semaine.": "Miellat unavailable: no figures this week.",
     "Aucune alerte en 7 jours.": "No alert in 7 days.",
     "alerte(s) en 7 jours. Dernière adresse : ": "alert(s) in 7 days. Last address: ",
     "Bouton traité": "Button handled",

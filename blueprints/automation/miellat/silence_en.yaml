@@ -1,0 +1,52 @@
+# Written by scripts/translate.py from silence.yaml: do not edit.
+blueprint:
+  name: Miellat - Silence
+  description: >-
+    Tells you when the honeypot gives no sign of life: a broken honeypot looks like
+    a healthy network. The app sends a signal every 5 minutes.
+  domain: automation
+  author: Code and Sorcery
+  source_url: https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/blueprints/automation/miellat/silence_en.yaml
+  homeassistant:
+    min_version: "2025.10.0"
+  input:
+    webhook_id:
+      name: Life signal webhook ID
+      description: Second ID shown by the panel of the app, not the alert one.
+      selector:
+        text:
+    notify_action:
+      name: Notification action
+      default: notify.notify
+      selector:
+        text:
+    minutes:
+      name: Silence before the alert
+      default: 15
+      selector:
+        number:
+          min: 6
+          max: 120
+          unit_of_measurement: min
+
+mode: restart
+max_exceeded: silent
+
+triggers:
+  - trigger: webhook
+    webhook_id: !input webhook_id
+    allowed_methods: [POST]
+    local_only: true
+  - trigger: homeassistant
+    event: start
+
+variables:
+  notify_action: !input notify_action
+
+actions:
+  - delay:
+      minutes: !input minutes
+  - action: "{{ notify_action }}"
+    data:
+      title: "Miellat: no more signal"
+      message: The Miellat app no longer answers. Check that it is started.

@@ -1,0 +1,52 @@
+name: Miellat
+version: "0.7.0"
+slug: miellat
+description: Lightweight honeypot that alerts you when something explores your home network
+url: https://github.com/Code-and-Sorcery/miellat-honeypot
+image: ghcr.io/code-and-sorcery/miellat-honeypot
+arch:
+  - aarch64
+  - amd64
+homeassistant: "2025.10.0"
+stage: experimental
+startup: application
+boot: auto
+init: false
+apparmor: true
+services:
+  - mqtt:want
+ingress: true
+panel_icon: mdi:beehive-outline
+panel_title: Miellat
+map:
+  - type: app_config
+    read_only: true
+    path: /config
+ports:
+  8080/tcp: 80
+  2121/tcp: 21
+  2323/tcp: 23
+  2222/tcp: null
+  4450/tcp: null
+  3390/tcp: null
+  5901/tcp: null
+  3307/tcp: null
+  6380/tcp: null
+  1884/tcp: null
+  9101/tcp: null
+  8554/tcp: null
+options:
+  language: auto
+  profile: nas
+  ignored_ips: []
+schema:
+  language: list(auto|fr|en)
+  profile: list(nas|camera|printer)
+  webhook_id: "match(^[A-Za-z0-9_-]*$)?"
+  heartbeat_webhook_id: "match(^[A-Za-z0-9_-]*$)?"
+  homeassistant_url: "match(^http://.+$)?"
+  mqtt: bool?
+  ignored_ips:
+    - str
+  cooldown_seconds: int(10,86400)?
+  test_on_start: bool?
