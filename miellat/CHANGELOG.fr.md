@@ -2,6 +2,28 @@
 
 [English](CHANGELOG.md) · **Français**
 
+## 0.10.0
+
+- **Alertes et appareils réunis** dans un seul onglet, à lire *par appareil* ou *par date*. Les exports CSV et JSON sont
+  dans les réglages.
+- **Adresses MAC** : le panneau lit aussi celles que donnent votre routeur et les autres intégrations de Home
+  Assistant. S'il en manque, les réglages proposent un moyen de les trouver, quelle que soit votre box.
+- **Fiche d'un appareil** en trois rubriques : résumé, historique complet et services, avec un bouton pour accepter le
+  risque de chacun. Les actions restent visibles en bas.
+- **Appareils** : une roue plus lisible, qui réagit au survol et mène aux appareils à traiter.
+- **Notifications** : une cloche, en haut à droite, ouvre la liste de tout ce qui a été envoyé, jour par jour.
+- **Isoler automatiquement** : une option des réglages, désactivée au départ, avec le niveau d'alerte de votre choix.
+- **Isoler un appareil** depuis le filtre *Isolés*, en le choisissant par son nom.
+- La recherche des appareils trouve aussi les identifiants essayés et les leurres touchés.
+- **Bannières plus basses**. Quand il y en a deux, la plus urgente est ouverte et l'autre repliée à côté : un clic ou un
+  glissement l'ouvre.
+- Un filtre sans résultat propose de tout afficher.
+- Le menu du bas ne bouge plus d'une page à l'autre sur téléphone, et les barres de défilement ne décalent plus rien.
+- Quand le honeypot ne répond pas, les boutons qui agissent sont grisés jusqu'à son retour.
+- **Confirmer** redevient **Supprimer** dès que vous cliquez ailleurs.
+- Un bouton **Isoler** grisé dit pourquoi au survol ou au toucher.
+- Les deux cartes de l'accueil finissent à la même hauteur.
+
 ## 0.9.0
 
 - **Scan du réseau** : l'app cherche les appareils de la maison et leurs services ouverts, puis dit quoi

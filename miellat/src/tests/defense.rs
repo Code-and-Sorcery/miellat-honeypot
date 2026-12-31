@@ -5,7 +5,7 @@ const IP: Ipv4Addr = Ipv4Addr::new(192, 168, 1, 57);
 fn isolated(minutes: Option<u64>) -> Defense {
     let mut defense = Defense::default();
     let mac = "02:00:5E:10:00:57".to_string();
-    defense.isolate(1000, IP, mac, "Camera".into(), minutes);
+    defense.isolate(1000, IP, mac, "Camera".into(), minutes, false);
     defense
 }
 

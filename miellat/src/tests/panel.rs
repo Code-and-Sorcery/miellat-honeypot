@@ -61,6 +61,10 @@ async fn pages() {
         (&devices[0]["ip"], &devices[0]["alerts"]),
         (&"10.0.0.1".into(), &1.into())
     );
+    hub.test();
+    let (_, body) = ask(address, "GET /notices HTTP/1.1\r\n\r\n").await;
+    let notices: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(notices[0]["event_type"], "test");
     let host = r#"{"action":"hosts","hosts":[{"ip":"10.0.0.7","name":"NAS"}]}"#;
     ask(address, &post("/command", "X-Miellat: 1\r\n", host)).await;
     let request = "GET /network HTTP/1.1\r\nX-Forwarded-For: 10.0.0.7, 172.30.32.1, ?\r\n\r\n";

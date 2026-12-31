@@ -743,7 +743,7 @@ fn isolating_needs_everything_to_be_right() {
         let ip = Ipv4Addr::from_bits(i);
         state
             .defense
-            .isolate(0, ip, String::new(), String::new(), None);
+            .isolate(0, ip, String::new(), String::new(), None, false);
     }
     drop(state);
     assert!(refused(&hub, camera, false).contains("too many"));
@@ -759,7 +759,7 @@ fn a_device_that_does_not_come_back_is_told() {
         let mac = CAMERA.to_string();
         lock(&hub.state)
             .defense
-            .isolate(0, ip, mac, "Camera".into(), Some(1));
+            .isolate(0, ip, mac, "Camera".into(), Some(1), false);
         hub.defend();
         assert_eq!(
             hub.panel()["defense"]["isolated"]["192.168.1.57"]["phase"],
@@ -866,4 +866,145 @@ fn settling_traps_and_clearing() {
     let panel = hub.panel();
     assert_eq!(panel["defense"]["settled"], json!({}));
     assert_eq!(panel["network"]["ready"], true);
+}
+
+fn auto(hub: &Hub, order: &str) {
+    hub.command(order.as_bytes(), false);
+}
+
+fn attack(hub: &Hub, ip: &str, service: Service, kind: Kind) {
+    hub.observe(ip.parse().unwrap(), service, kind, None, None);
+}
+
+#[test]
+fn devices_are_isolated_by_themselves_when_asked() {
+    let hub = at_home();
+    hub.online.store(true, Relaxed);
+    hub.command(br#"{"action":"ready","isolates":true}"#, true);
+    let isolated = |ip: &str| hub.panel()["defense"]["isolated"][ip].clone();
+    let camera = "192.168.1.57";
+
+    // Never without the user's choice, which only the panel can give.
+    attack(&hub, camera, Service::Ftp, Kind::Malware);
+    assert!(isolated(camera).is_null());
+    let order = json!({"action": "auto_isolate", "on": true});
+    assert!(
+        refused(
+            &hub,
+            json!({"action": "auto_isolate", "on": true, "level": "info"}),
+            false
+        )
+        .contains("level")
+    );
+    hub.command(order.to_string().as_bytes(), true);
+    assert!(hub.panel()["defense"]["auto"].is_null());
+    auto(&hub, &order.to_string());
+    assert_eq!(hub.panel()["defense"]["auto"], "critical");
+
+    // Below the level, forged address, protected or unknown device: nothing.
+    attack(&hub, camera, Service::Telnet, Kind::LoginAttempt);
+    attack(&hub, camera, Service::Snmp, Kind::Malware);
+    attack(&hub, "192.168.1.1", Service::Telnet, Kind::Malware);
+    attack(&hub, "192.168.1.58", Service::Telnet, Kind::Malware);
+    attack(&hub, "fd00::1", Service::Telnet, Kind::Malware);
+    assert!(lock(&hub.state).defense.isolated.is_empty());
+
+    // Critical: until the user decides, and the phone is told.
+    while hub.next_queued().is_some() {}
+    attack(&hub, camera, Service::Telnet, Kind::Malware);
+    assert!(isolated(camera)["until"].is_null());
+    assert_eq!(isolated(camera)["auto"], true);
+    assert_eq!(hub.next_queued().unwrap().kind, Kind::Malware);
+    let told = hub.next_queued().unwrap();
+    assert_eq!(told.kind, Kind::Isolation);
+    assert!(told.message.contains("Camera (192.168.1.57)"));
+
+    // High: one hour, unless the attack becomes critical.
+    auto(
+        &hub,
+        r#"{"action":"auto_isolate","on":true,"level":"high"}"#,
+    );
+    let other = "192.168.1.59";
+    attack(&hub, other, Service::Telnet, Kind::Connection);
+    assert!(isolated(other).is_null());
+    attack(&hub, other, Service::Telnet, Kind::LoginAttempt);
+    assert_eq!(isolated(other)["minutes"], 60);
+    attack(&hub, other, Service::Ftp, Kind::LoginAttempt);
+    assert_eq!(isolated(other)["minutes"], 60);
+    attack(&hub, other, Service::Telnet, Kind::Malware);
+    assert!(isolated(other)["until"].is_null());
+
+    // The slightest contact, in the language of the user.
+    let hub = at_home();
+    hub.online.store(true, Relaxed);
+    hub.command(br#"{"action":"ready","isolates":true}"#, true);
+    let isolated = |ip: &str| hub.panel()["defense"]["isolated"][ip].clone();
+    auto(&hub, r#"{"action":"language","language":"fr"}"#);
+    auto(&hub, r#"{"action":"auto_isolate","on":true,"level":"low"}"#);
+    while hub.next_queued().is_some() {}
+    attack(&hub, camera, Service::Smb, Kind::Connection);
+    assert_eq!(isolated(camera)["minutes"], 60);
+    let told: Vec<_> = std::iter::from_fn(|| hub.next_queued()).collect();
+    assert!(
+        told.iter()
+            .any(|event| event.message.contains("automatique"))
+    );
+    auto(&hub, r#"{"action":"auto_isolate","on":false}"#);
+    assert!(hub.panel()["defense"]["auto"].is_null());
+}
+
+#[test]
+fn a_choice_of_the_user_is_not_extended() {
+    let hub = at_home();
+    let ip = Ipv4Addr::new(192, 168, 1, 57);
+    let mut state = lock(&hub.state);
+    let mac = CAMERA.to_string();
+    state
+        .defense
+        .isolate(0, ip, mac, "Camera".into(), Some(5), false);
+    state.defense.hold(ip);
+    assert_eq!(state.defense.isolated[&ip].minutes, Some(5));
+}
+
+#[test]
+fn notifications_are_kept_and_read() {
+    let hub = at_home();
+    let inbox = || hub.panel()["inbox"].clone();
+    assert!(inbox()["read"].as_u64().is_some());
+    assert!(inbox()["newest"].is_null());
+    // Alerts have their own list.
+    see(&hub, "192.168.1.57");
+    assert_eq!(hub.notices(), json!([]));
+    hub.test();
+    assert_eq!(hub.notices()[0]["event_type"], "test");
+    let key = inbox()["newest"][0].as_str().unwrap().to_string();
+    assert!(key.ends_with("|test|"));
+
+    let read = |key: Value| json!({"action": "read", "key": key}).to_string();
+    auto(&hub, &read(json!(key)));
+    auto(&hub, &read(json!(key)));
+    assert_eq!(inbox()["read_too"], json!([key]));
+    // Not from the broker: an intruder could hide what was sent.
+    hub.command(read(Value::Null).as_bytes(), true);
+    auto(&hub, &read(json!("x".repeat(101))));
+    assert_eq!(inbox()["read_too"], json!([key]));
+    (0..300).for_each(|n| auto(&hub, &read(json!(n.to_string()))));
+    assert_eq!(inbox()["read_too"].as_array().unwrap().len(), 200);
+    auto(&hub, &read(Value::Null));
+    assert_eq!(inbox()["read_too"], json!([]));
+    (0..60).for_each(|_| hub.test());
+    assert_eq!(hub.notices().as_array().unwrap().len(), 50);
+
+    // Without an answer from Home Assistant.
+    lock(&hub.state).linked = true;
+    hub.test();
+    assert_eq!(inbox()["waiting"], json!([]));
+    for alert in lock(&hub.waiting).iter_mut() {
+        alert.since = Instant::now().checked_sub(LATE).unwrap();
+    }
+    assert!(inbox()["waiting"][0].as_str().unwrap().ends_with("|test|"));
+    assert_eq!(hub.panel()["late"], true);
+    auto(&hub, r#"{"action":"clear"}"#);
+    assert_eq!(hub.notices(), json!([]));
+    assert!(inbox()["read"].as_u64().is_some());
 }

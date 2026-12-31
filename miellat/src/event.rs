@@ -153,13 +153,15 @@ pub enum Kind {
     Fault,
     /// A device never seen before answered the network scan.
     NewDevice,
+    /// Miellat asks by itself for a device to be cut off.
+    Isolation,
     /// Protection was reduced by a command: pause, decoy turned off, alerts cleared.
     Setting,
     Test,
 }
 
 impl Kind {
-    pub const NAMES: [&'static str; 17] = [
+    pub const NAMES: [&'static str; 18] = [
         "connection",
         "login_attempt",
         "trap_path",
@@ -175,6 +177,7 @@ impl Kind {
         "malware",
         "fault",
         "new_device",
+        "isolation",
         "setting",
         "test",
     ];
@@ -182,7 +185,7 @@ impl Kind {
     pub fn severity(self) -> Severity {
         match self {
             Kind::Test => Severity::Test,
-            Kind::Setting | Kind::Fault | Kind::NewDevice => Severity::Info,
+            Kind::Setting | Kind::Fault | Kind::NewDevice | Kind::Isolation => Severity::Info,
             Kind::Connection => Severity::Low,
             Kind::LoginAttempt | Kind::TrapPath | Kind::Tool | Kind::SlowScan => Severity::High,
             Kind::BruteForce
@@ -229,6 +232,8 @@ impl Kind {
             (Kind::Fault, false) => "decoy out of order",
             (Kind::NewDevice, true) => "nouvel appareil",
             (Kind::NewDevice, false) => "new device",
+            (Kind::Isolation, true) => "appareil isolé",
+            (Kind::Isolation, false) => "device isolated",
             (Kind::Setting, true) => "réglage modifié",
             (Kind::Setting, false) => "setting changed",
             (Kind::Test, true) => "test",
@@ -246,7 +251,9 @@ impl Kind {
             Kind::Malware => "T1105",
             Kind::WebAttack => "T1210",
             Kind::Spread => "T1021",
-            Kind::Setting | Kind::Fault | Kind::NewDevice | Kind::Test => return None,
+            Kind::Setting | Kind::Fault | Kind::NewDevice | Kind::Isolation | Kind::Test => {
+                return None;
+            }
         })
     }
 }
@@ -345,6 +352,17 @@ impl Event {
         event
     }
 
+    /// Tells a notification from the others, the same way as the panel.
+    pub fn key(&self) -> String {
+        let ip = self.ip.map(|ip| ip.to_string()).unwrap_or_default();
+        let kind = serde_json::json!(self.kind);
+        format!(
+            "{}|{}|{ip}",
+            self.timestamp,
+            kind.as_str().unwrap_or_default()
+        )
+    }
+
     /// Adds what is known about the device.
     pub fn enrich(mut self, tool: Option<&str>, returning: bool, lang: Lang) -> Self {
         self.tool = tool.map(Into::into);
@@ -371,7 +389,10 @@ impl Event {
             .to_string();
             return;
         }
-        if matches!(self.kind, Kind::Setting | Kind::Fault | Kind::NewDevice) {
+        if matches!(
+            self.kind,
+            Kind::Setting | Kind::Fault | Kind::NewDevice | Kind::Isolation
+        ) {
             self.message = self.detail.clone().unwrap_or_default();
             return;
         }
@@ -435,9 +456,13 @@ fn advice(kind: Kind, masked: bool, lang: Lang) -> Option<&'static str> {
             "Redémarrez l'app. Si cela continue, ouvrez un ticket avec son journal.",
             "Restart the app. If it goes on, open an issue with its log.",
         ),
+        Kind::Isolation => (
+            "Si c'est une erreur, rétablissez-le dans l'onglet Appareils de Miellat, puis choisissez « Ne jamais isoler ».",
+            "If this is a mistake, restore it in the Devices tab of Miellat, then choose \"Never isolate\".",
+        ),
         Kind::NewDevice => (
-            "Si vous ne le reconnaissez pas, ouvrez l'onglet Réseau de Miellat, puis changez le mot de passe du Wi-Fi.",
-            "If you do not recognize it, open the Network tab of Miellat, then change the Wi-Fi password.",
+            "Si vous ne le reconnaissez pas, ouvrez l'onglet Appareils de Miellat, puis changez le mot de passe du Wi-Fi.",
+            "If you do not recognize it, open the Devices tab of Miellat, then change the Wi-Fi password.",
         ),
         _ if masked => (
             "Cherchez dans votre routeur quel appareil était connecté à cette heure.",

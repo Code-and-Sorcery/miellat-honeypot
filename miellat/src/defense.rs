@@ -1,6 +1,7 @@
 //! Isolated devices, and the attacks the user has dealt with. Miellat only asks:
 //! the Home Assistant automation cuts a device off, the way the user chose.
 
+use crate::event::Severity;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -38,6 +39,9 @@ pub struct Isolation {
     pub until: Option<u64>,
     pub minutes: Option<u64>,
     pub phase: Phase,
+    /// Decided by Miellat after an alert, not by the user.
+    #[serde(default)]
+    pub auto: bool,
     tries: u32,
 }
 
@@ -61,6 +65,8 @@ pub struct Order {
 pub struct Defense {
     /// The automation knows how to isolate and to restore.
     pub ready: bool,
+    /// Alerts from this level on isolate their device. None: only the user does.
+    pub auto: Option<Severity>,
     pub isolated: BTreeMap<Ipv4Addr, Isolation>,
     /// MAC addresses chosen by the user, never isolated.
     pub protected: BTreeSet<String>,
@@ -87,6 +93,7 @@ impl Defense {
         mac: String,
         name: String,
         minutes: Option<u64>,
+        auto: bool,
     ) {
         let isolation = Isolation {
             mac,
@@ -95,9 +102,18 @@ impl Defense {
             until: minutes.map(|minutes| unix + minutes * 60),
             minutes,
             phase: Phase::Asked,
+            auto,
             tries: 0,
         };
         self.isolated.insert(ip, isolation);
+    }
+
+    /// The attack has become critical: a device isolated by Miellat no longer comes back
+    /// by itself. What the user has decided does not change.
+    pub fn hold(&mut self, ip: Ipv4Addr) {
+        if let Some(isolation) = self.isolated.get_mut(&ip).filter(|i| i.auto) {
+            (isolation.until, isolation.minutes) = (None, None);
+        }
     }
 
     /// False when this device is not isolated.
@@ -179,6 +195,7 @@ impl Defense {
     pub fn panel(&self) -> Value {
         json!({
             "ready": self.ready,
+            "auto": self.auto,
             "isolated": self.isolated,
             "settled": self.settled,
             "log": self.log,

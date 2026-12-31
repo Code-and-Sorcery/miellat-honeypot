@@ -23,7 +23,7 @@ The `event.miellat_alert` entity carries the same fields as `miellat/event`.
 
 | Field | Content |
 |---|---|
-| `event_type` | `connection`, `login_attempt`, `trap_path`, `brute_force`, `port_scan`, `bait_login` (trap password used), `trap_link` (trap link opened), `intrusion` (an intruder believes they are in), `malware` (installation attempted), `tool` (attack tool recognized), `web_attack`, `slow_scan` (exploration over a day), `spread` (same username from several devices), `fault` (decoy out of order), `new_device` (new device found by the scan), `setting` or `test` |
+| `event_type` | `connection`, `login_attempt`, `trap_path`, `brute_force`, `port_scan`, `bait_login` (trap password used), `trap_link` (trap link opened), `intrusion` (an intruder believes they are in), `malware` (installation attempted), `tool` (attack tool recognized), `web_attack`, `slow_scan` (exploration over a day), `spread` (same username from several devices), `fault` (decoy out of order), `new_device` (new device found by the scan), `isolation` (automatic isolation requested), `setting` or `test` |
 | `severity` | `low`, `high`, `critical`, `info` (setting changed, decoy out of order, new device) or `test` |
 | `service` | The decoy: `http`, `ftp`, `telnet`, `ssh`, `smb`, `rdp`, `vnc`, `mysql`, `redis`, `mqtt`, `printer`, `rtsp`, `postgres`, `mongodb`, `elastic`, `docker`, `smtp`, `sip`, `modbus`, `custom1`, `custom2`, `snmp`, `tftp`, `ntp`, or `null` |
 | `ip` | Address of the device, or `null` |

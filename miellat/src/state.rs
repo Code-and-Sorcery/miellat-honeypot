@@ -17,6 +17,8 @@ const MAX_DEVICES: usize = 256;
 /// In seconds. A device quiet for this long starts a new visit.
 const VISIT: u64 = 3600;
 const MAX_RECENT: usize = 200;
+const MAX_NOTICES: usize = 50;
+const MAX_READ: usize = 200;
 const MAX_SESSIONS: usize = 30;
 const MAX_LINES: usize = 50;
 /// In seconds, between the start of a session and what still belongs to it.
@@ -107,6 +109,11 @@ pub struct State {
     pub incidents: u64,
     pub network: Network,
     pub defense: Defense,
+    /// Messages that are not alerts about an intruder, newest first: test, new device…
+    pub notices: VecDeque<Event>,
+    /// Notifications up to this date have been read, and some of the later ones.
+    pub read: Option<u64>,
+    pub read_too: Vec<String>,
     /// Seal of the last alert.
     seal: String,
     /// Latest alerts for the panel, newest first.
@@ -212,6 +219,27 @@ impl State {
         self.recent.truncate(MAX_RECENT);
     }
 
+    /// Keeps a message sent to the user that is not an alert.
+    pub fn notice(&mut self, event: Event) {
+        self.notices.push_front(event);
+        self.notices.truncate(MAX_NOTICES);
+    }
+
+    /// One notification has been read, or all of them.
+    pub fn read(&mut self, unix: u64, key: Option<String>) {
+        let Some(key) = key else {
+            self.read = Some(unix);
+            self.read_too.clear();
+            return;
+        };
+        if !self.read_too.contains(&key) {
+            self.read_too.push(key);
+        }
+        if self.read_too.len() > MAX_READ {
+            self.read_too.remove(0);
+        }
+    }
+
     pub fn last_hours(&mut self, unix: u64, hours: u64) -> u32 {
         self.advance(unix);
         (0..hours.min(HOURS as u64).min(self.hour + 1))
@@ -270,6 +298,7 @@ impl State {
             incidents: self.incidents,
             network: std::mem::take(&mut self.network),
             defense: std::mem::take(&mut self.defense),
+            read: self.read,
             seal: std::mem::take(&mut self.seal),
             ..State::default()
         };

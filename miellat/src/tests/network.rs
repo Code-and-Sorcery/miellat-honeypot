@@ -75,19 +75,21 @@ fn first_scan_then_changes() {
     assert_eq!(camera["open"][1], telnet);
     assert_eq!(camera["open"][0]["normal"], true);
 
-    assert!(network.accept(ip(57), true));
+    assert!(network.accept(ip(57), Some(23), true));
     assert_eq!(network.to_check(), 0);
-    assert!(network.accept(ip(57), false));
+    assert!(network.accept(ip(57), Some(23), false));
     assert_eq!(network.to_check(), 1);
-    assert!(!network.accept(ip(99), true));
+    assert!(!network.accept(ip(99), None, true));
+    assert!(!network.accept(ip(57), Some(22), true), "not open");
 
     // A new device, and a harmless service that was not there before.
     let next = vec![(ip(74), vec![80]), (ip(10), vec![443, 22])];
     assert_eq!(network.record(200, next), [ip(74)]);
     assert_eq!(network.to_check(), 3);
     assert_eq!(device(&network, 74)["new"], true);
-    network.accept(ip(74), true);
-    network.accept(ip(10), true);
+    network.accept(ip(74), None, true);
+    assert_eq!(device(&network, 74)["new"], false);
+    network.accept(ip(10), Some(22), true);
     // Closed, then open again: already accepted.
     network.record(300, vec![(ip(10), vec![443])]);
     assert!(
@@ -110,7 +112,7 @@ fn devices_are_followed() {
         100,
         vec![(ip(20), vec![]), (ip(30), vec![23]), (ip(40), vec![])],
     );
-    network.accept(ip(30), true);
+    network.accept(ip(30), Some(23), true);
     assert_eq!(network.mac(ip(20)), Some("02:00:5E:10:00:20"));
     assert_eq!(network.name(ip(20)), Some("Device 20"));
     assert_eq!((network.name(ip(40)), network.mac(ip(40))), (None, None));
@@ -131,8 +133,8 @@ fn devices_are_followed() {
     network.learn(vec![host(50, "50"), host(51, "50")]);
     let both = || vec![(ip(50), vec![]), (ip(51), vec![])];
     assert_eq!(network.record(400, both()).len(), 2);
-    network.accept(ip(50), true);
-    network.accept(ip(51), true);
+    network.accept(ip(50), None, true);
+    network.accept(ip(51), None, true);
     assert!(network.record(500, both()).is_empty());
 
     // Known to Home Assistant, but silent.

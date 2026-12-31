@@ -36,6 +36,7 @@ fn kind_names_match_serde() {
         Kind::Malware,
         Kind::Fault,
         Kind::NewDevice,
+        Kind::Isolation,
         Kind::Setting,
         Kind::Test,
     ]
@@ -126,6 +127,7 @@ fn titles_and_severities() {
         ),
         (Kind::Fault, Severity::Info, "panne", "out of order"),
         (Kind::NewDevice, Severity::Info, "nouvel", "new device"),
+        (Kind::Isolation, Severity::Info, "isolé", "isolated"),
         (Kind::Test, Severity::Test, "test", "test"),
     ];
     for (kind, severity, fr, en) in expected {
@@ -239,4 +241,12 @@ fn known_devices_are_judged_more_severely() {
 fn what_is_typed_is_made_harmless() {
     assert_eq!(printable(" ls;\u{1b}[2J \u{7} "), "ls;?[2J ?");
     assert_eq!(printable(&"x".repeat(500)).len(), 120);
+}
+
+#[test]
+fn a_notification_has_its_own_key() {
+    let ip = Some("10.0.0.1".parse().unwrap());
+    let event = Event::new(Kind::Connection, None, ip, None, None, 0, Lang::En);
+    let expected = format!("{}|connection|10.0.0.1", event.timestamp);
+    assert_eq!(event.key(), expected);
 }

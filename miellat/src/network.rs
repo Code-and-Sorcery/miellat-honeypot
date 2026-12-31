@@ -255,16 +255,21 @@ impl Network {
         answered.into_iter().filter(new).collect()
     }
 
-    /// The user finds a device normal, or changes their mind. False when it is unknown.
-    pub fn accept(&mut self, ip: Ipv4Addr, on: bool) -> bool {
+    /// The user knows a device or accepts one of its open ports, or changes their mind.
+    /// False when it is unknown.
+    pub fn accept(&mut self, ip: Ipv4Addr, port: Option<u16>, on: bool) -> bool {
         let Some(found) = self.found.get_mut(&ip) else {
             return false;
         };
-        found.known = true;
-        if on {
-            found.normal.extend(&found.open);
-        } else {
-            found.normal = harmless(&found.open);
+        match port {
+            None => found.known = on,
+            Some(port) if !found.open.contains(&port) => return false,
+            Some(port) if on => {
+                found.normal.insert(port);
+            }
+            Some(port) => {
+                found.normal.remove(&port);
+            }
         }
         self.revision += 1;
         true

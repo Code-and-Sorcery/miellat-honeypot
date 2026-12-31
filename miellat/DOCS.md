@@ -13,7 +13,7 @@ If the app refuses to start, a port is probably taken: see *Decoys* below.
 
 ### 2. Get alerts
 
-The panel has five tabs: home, which tells whether all is quiet or what is going on, alerts, devices, traps
+The panel has four tabs: home, which tells whether all is quiet or what is going on, devices with their alerts, traps
 and settings. Open it and follow the guide: import the automation, choose your phone, send a test. It
 disappears once everything works. No ID to make up, no technical name to type.
 
@@ -57,6 +57,16 @@ Your *Alerte* and *Silence* automations still work. To move to the new one: empt
 the **Configuration** tab, restart the app, delete the two old automations, then follow the guide of
 the panel.
 
+## Notifications
+
+The bell, at the top right of the panel, lists everything Miellat has sent, day by day: the alerts, but also new
+devices, automatic isolations, changed settings and tests. New ones have a blue background, and the bell shows how
+many there are. Press a line to open what it is about.
+
+*Waiting for Home Assistant* marks a message left without an answer for two minutes; the app tries again by itself.
+Miellat knows what Home Assistant received, not what the phone displayed: an alert below the severity chosen in the
+automation is in the list too. **Clear alerts** empties the list.
+
 ## Decoys
 
 A decoy is on when a port is given to it in **Configuration > Network**. Web page, FTP and Telnet are
@@ -98,7 +108,7 @@ helps when one of your devices, a network scanner for example, gives false alert
 | From | How | How long |
 |---|---|---|
 | A notification | *Ignore for 1 h* or *Always ignore* | Your choice |
-| The panel, *Alerts* or *Devices* | **Ignore** in the unfolded alert or on the device page | From 1 h to 7 days, or always |
+| The panel, *Devices* | **Ignore** on the device page | From 1 h to 7 days, or always |
 | The panel, *Devices*, *Ignored* filter | **Ignore a device**, chosen by name or address | From 1 h to 7 days, or always |
 | The Configuration tab | *Ignored addresses* | As long as the address is there |
 
@@ -148,9 +158,15 @@ lights red.
 
 ## Devices
 
-The **Devices** tab brings together, on a single page per device, what it did to the decoys, its open services, some
-advice, and the buttons to isolate or ignore it. The devices to deal with come first; the filters also show those
-that are isolated or ignored.
+The **Devices** tab can be read in two ways, chosen above the list:
+
+- **By device**: a page for each, with the buttons to isolate or ignore it. The **Summary** tells the essentials, the
+  **History** shows each incident with its steps and what to do, and **Services** what is open. The devices to deal with
+  come first; the filters also show those that are isolated or ignored.
+- **By date**: every alert, from the latest to the oldest, with a filter by severity. Choose one: the page of the
+  device opens on that incident. Handy when several devices are involved.
+
+The alerts can be exported as CSV or JSON from the **Settings** tab.
 
 After a serious alert, the page gives some advice: follow what seems useful to you. The device
 stays on the list to deal with for 24 hours, or until you open its page if that is later.
@@ -163,8 +179,8 @@ Nothing happens until you run a first scan. After that, in the **Settings** tab,
 
 - The scan stays on your local network and only opens then closes connections, on about twenty common ports. It
   tries no password. It touches neither Home Assistant nor IPv6.
-- It points out a risk, not a flaw. **It is normal** accepts it; a new service puts the device back on
-  the list to deal with.
+- It points out a risk, not a flaw. **Accept the risk**, next to a service, takes it off the list to deal with; a
+  new service puts the device back on it.
 - A device asleep or behind a firewall may not answer.
 - Another tool that watches your network may report this scan.
 
@@ -197,15 +213,39 @@ and to try first on a device that does not matter:
     name: "{{ name }}"
 ```
 
-The **Isolate** button is on the page of a device and in each unfolded alert. During an attack,
+The **Isolate** button is on the page of a device.
+The *Isolated* filter also offers **Isolate a device**, chosen by name or address. During an attack,
 the one on the home tab isolates at once every device involved in the last hour. It always asks for confirmation. For a
 critical device, the suggested duration is *Until I decide*, otherwise 1 h. At the end of the duration, the
 app asks for the device to be restored. If Home Assistant does not confirm, the panel says so, and the phone is
 told when a device could not be restored.
 
+### Isolating automatically
+
+In **Settings**, *Scan and isolation*, **Isolate automatically** cuts a device off without asking you, as soon as an
+alert reaches the level you choose. The option is off at first, and needs a way to isolate to be set up.
+
+| Level | What isolates | Duration |
+| --- | --- | --- |
+| **Critical** | Critical alerts only | Until you decide |
+| **High** | High and critical alerts | 1 h for a high alert |
+| **Low** | The slightest contact with a decoy, even by mistake | 1 h for a low or high alert |
+
+A critical alert always isolates until you decide, even if the device was already isolated for 1 h. The phone is told
+each time. For a device not to be cut off again, choose **Never isolate** on its page.
+
+The SNMP, TFTP and NTP decoys never isolate by themselves: the address that contacts them can be forged, and someone
+could have an innocent device cut off. Miellat uses the MAC address known when the panel was last opened: if your
+router often changes IP addresses, reserve them, or prefer isolating by hand.
+
 Never isolated: your router, Home Assistant, the phones with the Home Assistant app when their name allows it, the
 device you are using to read the panel, and those you protect with **Never isolate**. A device whose MAC address is
 unknown cannot be isolated.
+
+**Unknown MAC address?** Home Assistant learns these addresses by listening to the network, with any router. It
+adds those given by integrations, such as the one of your router. If some are missing, add the **Nmap Tracker**
+integration of Home Assistant: it asks each device of the network. The panel offers it in **Settings**. When two
+sources disagree, Miellat keeps neither: better not to isolate than to cut off the wrong device.
 
 If you stop or uninstall the app, an isolated device stays isolated: restore it first.
 

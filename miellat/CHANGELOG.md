@@ -2,6 +2,28 @@
 
 **English** · [Français](https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/miellat/CHANGELOG.fr.md)
 
+## 0.10.0
+
+- **Alerts and devices together** in a single tab, to read *by device* or *by date*. The CSV and JSON exports are in
+  the settings.
+- **MAC addresses**: the panel also reads those given by your router and the other integrations of Home
+  Assistant. If some are missing, the settings offer a way to find them, whatever your router.
+- **Page of a device** in three sections: summary, full history and services, with a button to accept the risk of
+  each. The actions stay in sight at the bottom.
+- **Devices**: a clearer ring, which reacts under the pointer and leads to the devices to deal with.
+- **Notifications**: a bell, at the top right, opens the list of everything that was sent, day by day.
+- **Isolate automatically**: an option of the settings, off at first, with the alert level of your choice.
+- **Isolate a device** from the *Isolated* filter, by choosing its name.
+- The search of the devices also finds the usernames tried and the decoys touched.
+- **Lower banners**. When there are two, the most urgent is open and the other folded beside it: a click or a swipe
+  opens it.
+- A filter without results offers to show everything.
+- The menu at the bottom no longer moves from one page to another on a phone, and scroll bars no longer shift anything.
+- When the honeypot does not answer, the buttons that act are greyed until it is back.
+- **Confirm** turns back into **Delete** as soon as you click elsewhere.
+- A greyed **Isolate** button says why under the pointer or when touched.
+- The two cards of the home page end at the same height.
+
 ## 0.9.0
 
 - **Network scan**: the app looks for the devices of your home and their open services, then tells what to

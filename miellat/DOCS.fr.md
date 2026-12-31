@@ -13,8 +13,8 @@ Si l'app refuse de démarrer, un port est sans doute déjà pris : voir *Leurres
 
 ### 2. Recevoir les alertes
 
-Le panneau a cinq onglets : l'accueil, qui dit si tout est calme ou ce qui se passe, les alertes, les appareils,
-les pièges et les réglages. Ouvrez-le et suivez le guide : importer l'automatisation, choisir votre téléphone,
+Le panneau a quatre onglets : l'accueil, qui dit si tout est calme ou ce qui se passe, les appareils avec leurs
+alertes, les pièges et les réglages. Ouvrez-le et suivez le guide : importer l'automatisation, choisir votre téléphone,
 envoyer un test. Il disparaît quand tout fonctionne. Aucun ID à inventer, aucun nom technique à taper.
 
 Si vous ne voulez pas de notifications, **Ne plus proposer de recevoir les notifications sur votre
@@ -55,6 +55,16 @@ dernière alerte, bouton de test. Un [tableau de bord](https://github.com/Code-a
 Vos automatisations *Alerte* et *Silence* continuent de fonctionner. Pour passer à la nouvelle : videz
 les deux ID de webhook dans l'onglet **Configuration**, redémarrez l'app, supprimez les deux anciennes
 automatisations, puis suivez le guide du panneau.
+
+## Notifications
+
+La cloche, en haut à droite du panneau, liste tout ce que Miellat a envoyé, jour par jour : les alertes, mais aussi
+les nouveaux appareils, les isolements automatiques, les réglages modifiés et les tests. Les nouvelles sont sur fond
+bleu, et la cloche en affiche le nombre. Appuyez sur une ligne pour ouvrir ce qu'elle concerne.
+
+*En attente de Home Assistant* signale un envoi resté sans réponse depuis deux minutes ; l'app réessaie seule. Miellat
+sait ce que Home Assistant a reçu, pas ce que le téléphone a affiché : une alerte sous la gravité choisie dans
+l'automatisation est aussi dans la liste. **Effacer les alertes** vide la liste.
 
 ## Leurres
 
@@ -97,7 +107,7 @@ ignorer : c'est utile si l'un de vos appareils, un scanner réseau par exemple, 
 | Depuis | Comment | Durée |
 |---|---|---|
 | Une notification | *Ignorer 1 h* ou *Toujours ignorer* | Au choix |
-| Le panneau, *Alertes* ou *Appareils* | **Ignorer** dans l'alerte dépliée ou sur la fiche | De 1 h à 7 jours, ou toujours |
+| Le panneau, *Appareils* | **Ignorer** sur la fiche | De 1 h à 7 jours, ou toujours |
 | Le panneau, *Appareils*, filtre *Ignorés* | **Ignorer un appareil**, choisi par son nom ou son adresse | De 1 h à 7 jours, ou toujours |
 | L'onglet Configuration | *Adresses ignorées* | Tant que l'adresse y figure |
 
@@ -149,9 +159,15 @@ réaction, les lampes peuvent rester rouges.
 
 ## Appareils
 
-L'onglet **Appareils** réunit, sur une seule fiche par appareil, ce qu'il a fait aux leurres, ses services ouverts,
-des conseils et les boutons pour l'isoler ou l'ignorer. Les appareils à traiter viennent en premier ; les filtres
-montrent aussi ceux qui sont isolés ou ignorés.
+L'onglet **Appareils** se lit de deux façons, à choisir en haut de la liste :
+
+- **Par appareil** : une fiche pour chacun, avec les boutons pour l'isoler ou l'ignorer. Le **Résumé** dit l'essentiel,
+  l'**Historique** montre chaque incident avec ses étapes et que faire, et **Services** ce qui est ouvert. Les appareils
+  à traiter viennent en premier ; les filtres montrent aussi ceux qui sont isolés ou ignorés.
+- **Par date** : toutes les alertes, de la plus récente à la plus ancienne, avec un filtre par gravité. Choisissez-en
+  une : la fiche de l'appareil s'ouvre sur cet incident. Pratique quand plusieurs appareils sont en cause.
+
+Les alertes s'exportent en CSV ou en JSON depuis l'onglet **Réglages**.
 
 Après une alerte sérieuse, la fiche donne des conseils : suivez ceux qui vous semblent utiles. L'appareil
 reste à traiter pendant 24 heures, ou jusqu'à ce que vous ouvriez sa fiche si c'est plus tard.
@@ -164,8 +180,8 @@ scan chaque nuit, vers 3 h, et une notification pour les nouveaux appareils.
 
 - Le scan reste sur votre réseau local et se contente d'ouvrir puis de fermer des connexions, sur une vingtaine
   de ports courants. Il n'essaie aucun mot de passe. Il ne touche ni Home Assistant, ni l'IPv6.
-- Il signale un risque, pas une faille. **C'est normal** l'accepte ; un nouveau service remet l'appareil dans
-  la liste à traiter.
+- Il signale un risque, pas une faille. **Accepter le risque**, en face d'un service, le retire de la liste à
+  traiter ; un nouveau service y remet l'appareil.
 - Un appareil en veille ou protégé par un pare-feu peut ne pas répondre.
 - Un autre outil de surveillance de votre réseau peut signaler ce scan.
 
@@ -199,15 +215,40 @@ adapter et à essayer d'abord sur un appareil sans importance :
     name: "{{ name }}"
 ```
 
-Le bouton **Isoler** se trouve sur la fiche d'un appareil et dans chaque alerte dépliée. Pendant une
+Le bouton **Isoler** se trouve sur la fiche d'un appareil.
+Le filtre *Isolés* propose aussi **Isoler un appareil**, choisi par son nom ou son adresse. Pendant une
 attaque, celui de l'accueil isole d'un coup tous les appareils en cause dans l'heure. Il demande toujours confirmation. Pour un
 appareil critique, la durée proposée est *Jusqu'à nouvel ordre*, sinon 1 h. À la fin de la durée, l'app
 demande de rétablir l'appareil. Si Home Assistant ne confirme pas, le panneau le dit, et le téléphone est
 prévenu quand un appareil n'a pas pu être rétabli.
 
+### Isoler automatiquement
+
+Dans **Réglages**, *Scan et isolement*, **Isoler automatiquement** coupe un appareil sans vous demander, dès qu'une
+alerte atteint le niveau choisi. L'option est désactivée au départ, et demande d'avoir réglé un moyen d'isolement.
+
+| Niveau | Ce qui isole | Durée |
+| --- | --- | --- |
+| **Critique** | Seulement les alertes critiques | Jusqu'à votre décision |
+| **Élevée** | Les alertes élevées et critiques | 1 h pour une alerte élevée |
+| **Faible** | Le moindre contact avec un leurre, même par erreur | 1 h pour une alerte faible ou élevée |
+
+Une alerte critique isole toujours jusqu'à votre décision, même si l'appareil était déjà isolé pour 1 h. Le téléphone
+est prévenu à chaque fois. Pour qu'un appareil ne soit plus coupé, choisissez **Ne jamais isoler** sur sa fiche.
+
+Les leurres SNMP, TFTP et NTP n'isolent jamais seuls : l'adresse qui les contacte se falsifie, et quelqu'un
+pourrait ainsi faire couper un appareil innocent. Miellat utilise l'adresse MAC connue à la dernière ouverture du
+panneau : si votre box change souvent les adresses IP, réservez-les, ou préférez l'isolement à la main.
+
 Ne sont jamais isolés : votre routeur, Home Assistant, les téléphones qui ont l'app Home Assistant quand leur nom
 permet de les reconnaître, l'appareil sur lequel vous consultez le panneau, et ceux que vous protégez avec **Ne
 jamais isoler**. Un appareil dont l'adresse MAC est inconnue ne peut pas être isolé.
+
+**Adresse MAC inconnue ?** Home Assistant apprend ces adresses en écoutant le réseau, avec n'importe quelle box.
+Il complète avec les intégrations qui les donnent, comme celle de votre routeur. S'il en manque, ajoutez
+l'intégration **Nmap Tracker** de Home Assistant : elle interroge chaque appareil du réseau. Le panneau vous le
+propose dans **Réglages**. Si deux sources se contredisent, Miellat n'en retient aucune : mieux vaut ne pas isoler
+que couper le mauvais appareil.
 
 Si vous arrêtez ou désinstallez l'app, un appareil isolé le reste : rétablissez-le avant.
 

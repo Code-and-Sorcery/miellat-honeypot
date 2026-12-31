@@ -23,7 +23,7 @@ L'entité `event.miellat_alert` porte les mêmes champs que `miellat/event`.
 
 | Champ | Contenu |
 |---|---|
-| `event_type` | `connection`, `login_attempt`, `trap_path`, `brute_force`, `port_scan`, `bait_login` (mot de passe piège utilisé), `trap_link` (lien piège ouvert), `intrusion` (un intrus croit être entré), `malware` (installation tentée), `tool` (outil d'attaque reconnu), `web_attack`, `slow_scan` (exploration sur une journée), `spread` (même identifiant depuis plusieurs appareils), `fault` (leurre en panne), `new_device` (nouvel appareil trouvé par le scan), `setting` ou `test` |
+| `event_type` | `connection`, `login_attempt`, `trap_path`, `brute_force`, `port_scan`, `bait_login` (mot de passe piège utilisé), `trap_link` (lien piège ouvert), `intrusion` (un intrus croit être entré), `malware` (installation tentée), `tool` (outil d'attaque reconnu), `web_attack`, `slow_scan` (exploration sur une journée), `spread` (même identifiant depuis plusieurs appareils), `fault` (leurre en panne), `new_device` (nouvel appareil trouvé par le scan), `isolation` (isolement automatique demandé), `setting` ou `test` |
 | `severity` | `low`, `high`, `critical`, `info` (réglage modifié, leurre en panne, nouvel appareil) ou `test` |
 | `service` | Le leurre : `http`, `ftp`, `telnet`, `ssh`, `smb`, `rdp`, `vnc`, `mysql`, `redis`, `mqtt`, `printer`, `rtsp`, `postgres`, `mongodb`, `elastic`, `docker`, `smtp`, `sip`, `modbus`, `custom1`, `custom2`, `snmp`, `tftp`, `ntp`, ou `null` |
 | `ip` | Adresse de l'appareil, ou `null` |
