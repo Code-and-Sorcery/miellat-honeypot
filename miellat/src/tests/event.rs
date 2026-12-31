@@ -35,6 +35,7 @@ fn kind_names_match_serde() {
         Kind::Intrusion,
         Kind::Malware,
         Kind::Fault,
+        Kind::NewDevice,
         Kind::Setting,
         Kind::Test,
     ]
@@ -124,6 +125,7 @@ fn titles_and_severities() {
             "installation",
         ),
         (Kind::Fault, Severity::Info, "panne", "out of order"),
+        (Kind::NewDevice, Severity::Info, "nouvel", "new device"),
         (Kind::Test, Severity::Test, "test", "test"),
     ];
     for (kind, severity, fr, en) in expected {

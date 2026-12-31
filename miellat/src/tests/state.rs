@@ -352,6 +352,7 @@ fn clearing_alerts_keeps_traps_but_not_their_use() {
         password: "p".into(),
         created: 5,
         used: None,
+        seen: None,
     };
     s.traps.insert("NAS".into(), trap);
     let used = |place: &str| {

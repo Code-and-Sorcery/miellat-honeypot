@@ -17,6 +17,10 @@ The panel has five tabs: home, which tells whether all is quiet or what is going
 and settings. Open it and follow the guide: import the automation, choose your phone, send a test. It
 disappears once everything works. No ID to make up, no technical name to type.
 
+If you do not want notifications, **Stop offering to receive notifications on your phone**, in the
+**Settings** tab, hides this guide.
+This is not recommended: you would only see an attack by opening the panel.
+
 This single automation also tells you when the honeypot stops (a broken honeypot looks like a healthy
 network) and adds two buttons to notifications: *Ignore for 1 h* and *Always ignore*. An alert raised
 while Home Assistant restarts is sent again afterwards.
@@ -95,7 +99,7 @@ helps when one of your devices, a network scanner for example, gives false alert
 |---|---|---|
 | A notification | *Ignore for 1 h* or *Always ignore* | Your choice |
 | The panel, *Alerts* or *Devices* | **Ignore** in the unfolded alert or on the device page | From 1 h to 7 days, or always |
-| The panel, *Devices* | **Ignore a device**, chosen by name or address | From 1 h to 7 days, or always |
+| The panel, *Devices*, *Ignored* filter | **Ignore a device**, chosen by name or address | From 1 h to 7 days, or always |
 | The Configuration tab | *Ignored addresses* | As long as the address is there |
 
 Names come from the integrations of Home Assistant, such as the one of your router. Without them, type
@@ -142,6 +146,71 @@ If your automation is older than version 0.8, import the blueprint again first (
 list of blueprints): your settings are kept. Restarting Home Assistant during a reaction can leave the
 lights red.
 
+## Devices
+
+The **Devices** tab brings together, on a single page per device, what it did to the decoys, its open services, some
+advice, and the buttons to isolate or ignore it. The devices to deal with come first; the filters also show those
+that are isolated or ignored.
+
+After a serious alert, the page gives some advice: follow what seems useful to you. The device
+stays on the list to deal with for 24 hours, or until you open its page if that is later.
+
+### Scanning the network
+
+**Scan** looks for the devices of your home and their open services, then points out those to close or to check.
+Nothing happens until you run a first scan. After that, in the **Settings** tab, you may choose a scan each night, around
+3 a.m., and a notification for new devices.
+
+- The scan stays on your local network and only opens then closes connections, on about twenty common ports. It
+  tries no password. It touches neither Home Assistant nor IPv6.
+- It points out a risk, not a flaw. **It is normal** accepts it; a new service puts the device back on
+  the list to deal with.
+- A device asleep or behind a firewall may not answer.
+- Another tool that watches your network may report this scan.
+
+To know your network and the names of the devices, the app needs you to open the panel: it alone reads this in Home
+Assistant and gives it to the app (name, IP address, MAC address). It stays on your machine and is not part of the
+exports. **Forget these devices** erases it; the panel gives it again at the next visit.
+
+A phone that changes its MAC address may show up again as a new device.
+
+## Isolating a device
+
+**Miellat asks, your home acts.** The app cannot cut anything off by itself: in the **Miellat** automation, open
+**Isolate a device** and fill in two lists of actions, one to isolate and one to restore. If your automation is older
+than version 0.9, import the blueprint again first. MQTT is needed.
+
+| Means | Effect |
+|---|---|
+| Block by the router | Cuts off a single device. Depends on the integration of your router |
+| Smart plug | Turns a device off, even on Ethernet. Suits one given device |
+| Turning a Wi-Fi off | Cuts off every device of that Wi-Fi |
+
+The variables `ip`, `mac`, `name` and `minutes` can be used. Example with the TP-Link Router integration, to adapt
+and to try first on a device that does not matter:
+
+```yaml
+- action: tplink_router.block_device
+  data:
+    device: ID_OF_YOUR_ROUTER
+    mac: "{{ mac }}"
+    name: "{{ name }}"
+```
+
+The **Isolate** button is on the page of a device and in each unfolded alert. During an attack,
+the one on the home tab isolates at once every device involved in the last hour. It always asks for confirmation. For a
+critical device, the suggested duration is *Until I decide*, otherwise 1 h. At the end of the duration, the
+app asks for the device to be restored. If Home Assistant does not confirm, the panel says so, and the phone is
+told when a device could not be restored.
+
+Never isolated: your router, Home Assistant, the phones with the Home Assistant app when their name allows it, the
+device you are using to read the panel, and those you protect with **Never isolate**. A device whose MAC address is
+unknown cannot be isolated.
+
+If you stop or uninstall the app, an isolated device stays isolated: restore it first.
+
+In the **Devices** tab, the **Isolated** filter shows the devices cut off, and the **Settings** tab the latest actions.
+
 ## Automate
 
 Everything the honeypot does can trigger your automations, and everything can be driven from Home
@@ -178,9 +247,10 @@ Rare settings are hidden: turn on **Show unused optional configuration options**
 
 ## Limits
 
-- The honeypot **detects**, it does not block anything.
+- The honeypot blocks nothing by itself.
 - It runs on the same machine as Home Assistant. The isolation is strong, not absolute.
-- It only sees what touches its decoys, not the rest of the network.
-- With MQTT, anyone with access to your broker can have a device ignored.
+- It sees what touches its decoys and what answers its scan, not the traffic of the network.
+- With MQTT, anyone with access to your broker can have a device ignored, or run your isolation
+  actions by imitating the app. Protect it with a password.
 - A decoy identical to a real service does not fool a careful attacker. It does not matter: the visit
   has already raised the alert.

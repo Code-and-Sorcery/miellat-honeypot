@@ -3,9 +3,11 @@
 mod check;
 mod clues;
 mod config;
+mod defense;
 mod event;
 mod hub;
 mod mqtt;
+mod network;
 mod panel;
 mod seal;
 mod shell;
@@ -133,6 +135,7 @@ async fn run(options: Options, hub: Arc<Hub>, decoy: Arc<traps::Decoy>) -> Resul
 
     let ports = Service::ALL.map(|service| (service, service.port()));
     tokio::spawn(check::watch(hub.clone(), ports.to_vec()));
+    tokio::spawn(network::watch(hub.clone()));
     tokio::spawn(maintain(hub.clone(), Duration::from_secs(600)));
     tokio::select! {
         _ = stop.recv() => {}

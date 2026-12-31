@@ -15,7 +15,7 @@ Everything goes through MQTT. Messages are in JSON.
 | `miellat/command` | Home Assistant → app | A command |
 | `miellat/result` | app → Home Assistant | The answer to each command |
 
-`miellat/notify` is reserved for the **Miellat** blueprint: do not use it.
+`miellat/notify` and `miellat/isolate` are reserved for the **Miellat** blueprint: do not use them.
 
 ## Alerts
 
@@ -23,8 +23,8 @@ The `event.miellat_alert` entity carries the same fields as `miellat/event`.
 
 | Field | Content |
 |---|---|
-| `event_type` | `connection`, `login_attempt`, `trap_path`, `brute_force`, `port_scan`, `bait_login` (trap password used), `trap_link` (trap link opened), `intrusion` (an intruder believes they are in), `malware` (installation attempted), `tool` (attack tool recognized), `web_attack`, `slow_scan` (exploration over a day), `spread` (same username from several devices), `fault` (decoy out of order), `setting` or `test` |
-| `severity` | `low`, `high`, `critical`, `info` (setting changed, decoy out of order) or `test` |
+| `event_type` | `connection`, `login_attempt`, `trap_path`, `brute_force`, `port_scan`, `bait_login` (trap password used), `trap_link` (trap link opened), `intrusion` (an intruder believes they are in), `malware` (installation attempted), `tool` (attack tool recognized), `web_attack`, `slow_scan` (exploration over a day), `spread` (same username from several devices), `fault` (decoy out of order), `new_device` (new device found by the scan), `setting` or `test` |
+| `severity` | `low`, `high`, `critical`, `info` (setting changed, decoy out of order, new device) or `test` |
 | `service` | The decoy: `http`, `ftp`, `telnet`, `ssh`, `smb`, `rdp`, `vnc`, `mysql`, `redis`, `mqtt`, `printer`, `rtsp`, `postgres`, `mongodb`, `elastic`, `docker`, `smtp`, `sip`, `modbus`, `custom1`, `custom2`, `snmp`, `tftp`, `ntp`, or `null` |
 | `ip` | Address of the device, or `null` |
 | `username` | Username tried, or `null`. The password is never kept |
@@ -57,14 +57,22 @@ Publish them to `miellat/command`, **without** the “retain” option.
 | `{"action": "pause", "minutes": 60}` | Pauses all alerts, 24 h at most |
 | `{"action": "resume"}` | Ends the pause |
 | `{"action": "decoy", "service": "ftp", "on": false}` | Turns a decoy off, or on with `true` |
+| `{"action": "all_decoys"}` | Turns every decoy on |
 | `{"action": "trap", "name": "Note on the NAS"}` | Creates a trap, shown in the panel |
 | `{"action": "untrap", "name": "Note on the NAS"}` | Removes a trap |
+| `{"action": "scan"}` | Runs a network scan |
+| `{"action": "nightly", "on": true}` | Scan each night |
+| `{"action": "tell_new", "on": true}` | Tells about new devices |
+| `{"action": "restore", "ip": "192.168.1.20"}` | Restores an isolated device |
 | `{"action": "clear"}` | Clears alerts and counters, for good |
 
 A duration out of bounds is brought back to the closest one. The addresses of the *Ignored addresses*
 setting can only be changed in the configuration of the app.
 
 ### Answers
+
+Isolating a device, protecting it, declaring it normal or no longer being offered phone notifications is only
+possible from the panel.
 
 Each command gets an answer on `miellat/result`. Add a `request` field of your choice to recognize
 yours:
@@ -77,7 +85,7 @@ If `ok` is `false`, `error` says why.
 
 ### What the phone is told
 
-Anyone with access to your MQTT broker can send these commands. A pause, a decoy turned off, a removed trap and alerts
+Anyone with access to your MQTT broker can send these commands. A pause, a decoy turned off, a removed trap, a restored device and alerts
 cleared therefore send a `setting` alert, which the blueprint passes on whatever the chosen severity.
 Ignoring a device sends nothing, but it appears in the panel.
 
@@ -96,6 +104,8 @@ Ignoring a device sends nothing, but it appears in the panel.
 | `ignored` | Ignored devices: `[{"ip": "192.168.1.20", "until": "..."}]`, `until` is `null` for good |
 | `paused_until` | End of the pause, or `null` |
 | `broken` | Decoys that no longer answer |
+| `to_check` | Number of devices to check after a scan |
+| `isolated` | Addresses of the devices isolated, or about to be |
 | `last` | Last alert |
 
 New fields may appear at any time. `api` only changes when an existing automation may stop working.
@@ -109,6 +119,7 @@ New fields may appear at any time. `api` only changes when an existing automatio
 | `binary_sensor.miellat_running` | The app is running |
 | `switch.miellat_pause` | One-hour pause |
 | `switch.miellat_decoy_<decoy>` | A decoy |
+| `sensor.miellat_to_check` | Number of devices to check after a scan |
 | `sensor.miellat_known_devices` | Number of ignored devices, list as an attribute |
 | `sensor.miellat_alerts_24h`, `_alerts_7d`, `_alerts_<decoy>` | Counters |
 | `sensor.miellat_last_alert`, `_last_ip`, `_last_severity` | Last alert |

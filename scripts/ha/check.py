@@ -87,7 +87,7 @@ known = {s["entity_id"] for s in call("GET", "/api/states") if "miellat" in s["e
 print("entities:", *sorted(known))
 expected = {"event.miellat_alert", "button.miellat_test", "button.miellat_forget", "switch.miellat_pause",
             "switch.miellat_decoy_http", "switch.miellat_decoy_ftp", "switch.miellat_decoy_telnet"} | {
-    "sensor.miellat_" + n for n in ("threat", "last_alert", "last_ip", "last_severity", "alerts_24h", "alerts_7d",
+    "sensor.miellat_" + n for n in ("to_check", "threat", "last_alert", "last_ip", "last_severity", "alerts_24h", "alerts_7d",
                                      "known_devices", "alerts_http", "alerts_ftp", "alerts_telnet")}
 assert expected <= known, expected - known
 
@@ -276,6 +276,59 @@ time.sleep(1.5)
 assert state(lamp)["attributes"]["rgb_color"] == [0, 0, 255] and not [
     s for s in call("GET", "/api/states") if s["entity_id"].endswith("_before")], "leftovers"
 assert bait not in open("/log/sink").read(), "fake password leaked"
+single(phones)
+time.sleep(2)
+
+# Network scan and isolation. The automation acts, the app only asks.
+import socket
+
+
+def order(**command):
+    return json.loads(panel("/command", json.dumps(command).encode(), {"X-Miellat": "1"}))
+
+
+own, broker = (socket.gethostbyname(host) for host in ("miellat", "mqtt"))
+order(action="place", address=own + "/28", gateway=None, offset=0)
+order(action="hosts", hosts=[{"ip": broker, "name": "Broker", "mac": "02-00-5e-10-00-83"}])
+before = total()
+order(action="scan")
+wait("the scan ends", lambda: json.loads(panel("/data"))["network"]["scanned"], 60)
+found = {d["ip"]: d for d in json.loads(panel("/network"))}
+assert [p["service"] for p in found[broker]["open"]] == ["mqtt"] and own not in found, found
+assert total() == before, "the scan raised an alert"
+wait("Home Assistant counts them", lambda: state("sensor.miellat_to_check")["state"] == "0")
+
+
+def phase():
+    return json.loads(panel("/data"))["defense"]["isolated"].get(broker, {}).get("phase")
+
+
+def cut(**inputs):
+    single(phones, **inputs)
+    time.sleep(2)
+    order(action="check")
+
+
+steps = {f"{kind}_actions": [{"action": "rest_command.sink", "data": {
+    "payload": {kind: "{{ mac }} {{ name }} {{ ip }} {{ minutes }}"}}}] for kind in ("isolate", "restore")}
+isolate = {"action": "isolate", "ip": broker, "mac": "02:00:5E:10:00:83", "minutes": 60}
+cut(isolate_actions=steps["isolate_actions"])
+time.sleep(1)
+assert not order(**isolate)["defense"]["ready"] and phase() is None, "nothing to restore with"
+cut(**steps)
+wait("the automation can isolate", lambda: json.loads(panel("/data"))["defense"]["ready"])
+order(**isolate)
+wait("the user's actions isolate", sent(f'"isolate": "02:00:5E:10:00:83 Broker {broker} 60"'))
+wait("and the app knows it", lambda: phase() == "isolated")
+order(action="restore", ip=broker)
+wait("the user's actions restore", sent(f'"restore": "02:00:5E:10:00:83 Broker {broker} 60"'))
+wait("and the app knows it too", lambda: phase() is None)
+cut(**steps | {"isolate_actions": [{"stop": "router down", "error": True}]})
+order(**isolate)
+time.sleep(3)
+assert phase() == "asked", "a failed action was taken for a success"
+order(action="restore", ip=broker)
+wait("a device can be restored after a failure", lambda: phase() is None)
 single(phones)
 time.sleep(2)
 

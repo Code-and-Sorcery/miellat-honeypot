@@ -2,6 +2,20 @@
 
 **English** · [Français](https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/miellat/CHANGELOG.fr.md)
 
+## 0.9.0
+
+- **Network scan**: the app looks for the devices of your home and their open services, then tells what to
+  fix. On demand, or each night if you choose to. It also points out new devices.
+- **A single page per device**: alerts, open services, advice after an attack and actions, with filters for those
+  to deal with, isolated or ignored.
+- **Isolate a device**, for 1 h, 24 h or until you decide. Miellat asks, your home acts: router, plug or
+  script, chosen in the automation. Import the blueprint again to get it.
+- **Menu** at the top of the page on a computer, at the bottom on a phone, with the number of things to deal with.
+  Pages fit the height of the screen on a computer, and are animated, unless your device asks for less motion.
+- **Optional notifications**: a setting, not recommended, to no longer be offered them.
+- The panel now gives the app the name, IP address and MAC address of the devices known to Home Assistant.
+  They stay in your home, and a button erases them.
+
 ## 0.8.0
 
 - **Trap password**: fake pages (`/passwords.txt`, `/.env`, `/config.json`) leave a password lying around,

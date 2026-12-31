@@ -15,7 +15,7 @@ Tout passe par MQTT. Les messages sont en JSON.
 | `miellat/command` | Home Assistant → app | Une commande |
 | `miellat/result` | app → Home Assistant | La réponse à chaque commande |
 
-`miellat/notify` est réservé au blueprint **Miellat** : ne vous en servez pas.
+`miellat/notify` et `miellat/isolate` sont réservés au blueprint **Miellat** : ne vous en servez pas.
 
 ## Alertes
 
@@ -23,8 +23,8 @@ L'entité `event.miellat_alert` porte les mêmes champs que `miellat/event`.
 
 | Champ | Contenu |
 |---|---|
-| `event_type` | `connection`, `login_attempt`, `trap_path`, `brute_force`, `port_scan`, `bait_login` (mot de passe piège utilisé), `trap_link` (lien piège ouvert), `intrusion` (un intrus croit être entré), `malware` (installation tentée), `tool` (outil d'attaque reconnu), `web_attack`, `slow_scan` (exploration sur une journée), `spread` (même identifiant depuis plusieurs appareils), `fault` (leurre en panne), `setting` ou `test` |
-| `severity` | `low`, `high`, `critical`, `info` (réglage modifié, leurre en panne) ou `test` |
+| `event_type` | `connection`, `login_attempt`, `trap_path`, `brute_force`, `port_scan`, `bait_login` (mot de passe piège utilisé), `trap_link` (lien piège ouvert), `intrusion` (un intrus croit être entré), `malware` (installation tentée), `tool` (outil d'attaque reconnu), `web_attack`, `slow_scan` (exploration sur une journée), `spread` (même identifiant depuis plusieurs appareils), `fault` (leurre en panne), `new_device` (nouvel appareil trouvé par le scan), `setting` ou `test` |
+| `severity` | `low`, `high`, `critical`, `info` (réglage modifié, leurre en panne, nouvel appareil) ou `test` |
 | `service` | Le leurre : `http`, `ftp`, `telnet`, `ssh`, `smb`, `rdp`, `vnc`, `mysql`, `redis`, `mqtt`, `printer`, `rtsp`, `postgres`, `mongodb`, `elastic`, `docker`, `smtp`, `sip`, `modbus`, `custom1`, `custom2`, `snmp`, `tftp`, `ntp`, ou `null` |
 | `ip` | Adresse de l'appareil, ou `null` |
 | `username` | Identifiant essayé, ou `null`. Le mot de passe n'est jamais gardé |
@@ -57,12 +57,20 @@ commande système. Filtrez toujours sur `severity`, sinon un simple test déclen
 | `{"action": "pause", "minutes": 60}` | Suspend toutes les alertes, 24 h au plus |
 | `{"action": "resume"}` | Met fin à la pause |
 | `{"action": "decoy", "service": "ftp", "on": false}` | Coupe un leurre, ou le remet avec `true` |
+| `{"action": "all_decoys"}` | Active tous les leurres |
 | `{"action": "trap", "name": "Note sur le NAS"}` | Crée un piège, visible dans le panneau |
 | `{"action": "untrap", "name": "Note sur le NAS"}` | Supprime un piège |
+| `{"action": "scan"}` | Lance un scan du réseau |
+| `{"action": "nightly", "on": true}` | Scan chaque nuit |
+| `{"action": "tell_new", "on": true}` | Prévient des nouveaux appareils |
+| `{"action": "restore", "ip": "192.168.1.20"}` | Rétablit un appareil isolé |
 | `{"action": "clear"}` | Efface les alertes et les compteurs, définitivement |
 
 Une durée hors limites est ramenée à la plus proche. Les adresses du réglage *Adresses ignorées* ne se
 changent que dans la configuration de l'app.
+
+Isoler un appareil, le protéger, le déclarer normal ou ne plus se voir proposer les notifications ne se fait que
+depuis le panneau.
 
 ### Réponses
 
@@ -78,7 +86,7 @@ Si `ok` vaut `false`, `error` dit pourquoi, en anglais.
 ### Ce qui prévient le téléphone
 
 Quiconque accède à votre serveur MQTT peut envoyer ces commandes. Une pause, un leurre coupé, un
-piège supprimé et un effacement envoient donc une alerte `setting`, que le blueprint transmet quelle que soit la gravité
+piège supprimé, un appareil rétabli et un effacement envoient donc une alerte `setting`, que le blueprint transmet quelle que soit la gravité
 choisie. Ignorer un appareil n'envoie rien, mais il apparaît dans le panneau.
 
 ## État
@@ -96,6 +104,8 @@ choisie. Ignorer un appareil n'envoie rien, mais il apparaît dans le panneau.
 | `ignored` | Appareils ignorés : `[{"ip": "192.168.1.20", "until": "..."}]`, `until` à `null` pour toujours |
 | `paused_until` | Fin de la pause, ou `null` |
 | `broken` | Leurres qui ne répondent plus |
+| `to_check` | Nombre d'appareils à vérifier après un scan |
+| `isolated` | Adresses des appareils isolés, ou en passe de l'être |
 | `last` | Dernière alerte |
 
 De nouveaux champs peuvent apparaître à tout moment. `api` ne change que si une automatisation existante
@@ -110,6 +120,7 @@ risque de ne plus fonctionner.
 | `binary_sensor.miellat_running` | L'app fonctionne |
 | `switch.miellat_pause` | Pause d'une heure |
 | `switch.miellat_decoy_<leurre>` | Un leurre |
+| `sensor.miellat_to_check` | Nombre d'appareils à vérifier après un scan |
 | `sensor.miellat_known_devices` | Nombre d'appareils ignorés, liste en attribut |
 | `sensor.miellat_alerts_24h`, `_alerts_7d`, `_alerts_<leurre>` | Compteurs |
 | `sensor.miellat_last_alert`, `_last_ip`, `_last_severity` | Dernière alerte |

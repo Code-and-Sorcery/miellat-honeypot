@@ -151,13 +151,15 @@ pub enum Kind {
     Malware,
     /// A decoy no longer answers.
     Fault,
+    /// A device never seen before answered the network scan.
+    NewDevice,
     /// Protection was reduced by a command: pause, decoy turned off, alerts cleared.
     Setting,
     Test,
 }
 
 impl Kind {
-    pub const NAMES: [&'static str; 16] = [
+    pub const NAMES: [&'static str; 17] = [
         "connection",
         "login_attempt",
         "trap_path",
@@ -172,6 +174,7 @@ impl Kind {
         "intrusion",
         "malware",
         "fault",
+        "new_device",
         "setting",
         "test",
     ];
@@ -179,7 +182,7 @@ impl Kind {
     pub fn severity(self) -> Severity {
         match self {
             Kind::Test => Severity::Test,
-            Kind::Setting | Kind::Fault => Severity::Info,
+            Kind::Setting | Kind::Fault | Kind::NewDevice => Severity::Info,
             Kind::Connection => Severity::Low,
             Kind::LoginAttempt | Kind::TrapPath | Kind::Tool | Kind::SlowScan => Severity::High,
             Kind::BruteForce
@@ -224,6 +227,8 @@ impl Kind {
             (Kind::Malware, false) => "installation attempted",
             (Kind::Fault, true) => "leurre en panne",
             (Kind::Fault, false) => "decoy out of order",
+            (Kind::NewDevice, true) => "nouvel appareil",
+            (Kind::NewDevice, false) => "new device",
             (Kind::Setting, true) => "réglage modifié",
             (Kind::Setting, false) => "setting changed",
             (Kind::Test, true) => "test",
@@ -241,7 +246,7 @@ impl Kind {
             Kind::Malware => "T1105",
             Kind::WebAttack => "T1210",
             Kind::Spread => "T1021",
-            Kind::Setting | Kind::Fault | Kind::Test => return None,
+            Kind::Setting | Kind::Fault | Kind::NewDevice | Kind::Test => return None,
         })
     }
 }
@@ -366,7 +371,7 @@ impl Event {
             .to_string();
             return;
         }
-        if matches!(self.kind, Kind::Setting | Kind::Fault) {
+        if matches!(self.kind, Kind::Setting | Kind::Fault | Kind::NewDevice) {
             self.message = self.detail.clone().unwrap_or_default();
             return;
         }
@@ -429,6 +434,10 @@ fn advice(kind: Kind, masked: bool, lang: Lang) -> Option<&'static str> {
         Kind::Fault => (
             "Redémarrez l'app. Si cela continue, ouvrez un ticket avec son journal.",
             "Restart the app. If it goes on, open an issue with its log.",
+        ),
+        Kind::NewDevice => (
+            "Si vous ne le reconnaissez pas, ouvrez l'onglet Réseau de Miellat, puis changez le mot de passe du Wi-Fi.",
+            "If you do not recognize it, open the Network tab of Miellat, then change the Wi-Fi password.",
         ),
         _ if masked => (
             "Cherchez dans votre routeur quel appareil était connecté à cette heure.",

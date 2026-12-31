@@ -1,6 +1,8 @@
 //! Counters and ignored devices, kept across restarts.
 
+use crate::defense::Defense;
 use crate::event::{Event, Kind, Lang, Service, Severity};
+use crate::network::Network;
 use crate::seal::sha256;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
@@ -32,6 +34,9 @@ pub struct Trap {
     pub created: u64,
     /// Last time someone fell for it.
     pub used: Option<u64>,
+    /// Last time the user opened it in the panel.
+    #[serde(default)]
+    pub seen: Option<u64>,
 }
 
 /// What a device has done, whatever its later alerts say.
@@ -86,6 +91,8 @@ pub struct State {
     pub language: Option<Lang>,
     /// The Home Assistant automation has already answered.
     pub linked: bool,
+    /// The user does not want to be offered phone notifications.
+    pub no_phone: bool,
     /// Alert and heartbeat webhook IDs created by the app, for homes without MQTT.
     pub webhooks: Option<[String; 2]>,
     /// Fake passwords, different in each home and in each trap page.
@@ -98,6 +105,8 @@ pub struct State {
     pub devices: BTreeMap<IpAddr, Device>,
     pub sessions: VecDeque<Session>,
     pub incidents: u64,
+    pub network: Network,
+    pub defense: Defense,
     /// Seal of the last alert.
     seal: String,
     /// Latest alerts for the panel, newest first.
@@ -236,18 +245,31 @@ impl State {
 
     /// Forgets every alert, but keeps the setup and the ignored devices.
     pub fn reset(&mut self) {
+        self.defense.forget();
         *self = State {
             known: std::mem::take(&mut self.known),
             off: std::mem::take(&mut self.off),
             language: self.language,
             linked: self.linked,
+            no_phone: self.no_phone,
             webhooks: self.webhooks.take(),
             baits: std::mem::take(&mut self.baits),
             traps: std::mem::take(&mut self.traps)
                 .into_iter()
-                .map(|(name, trap)| (name, Trap { used: None, ..trap }))
+                .map(|(name, trap)| {
+                    (
+                        name,
+                        Trap {
+                            used: None,
+                            seen: None,
+                            ..trap
+                        },
+                    )
+                })
                 .collect(),
             incidents: self.incidents,
+            network: std::mem::take(&mut self.network),
+            defense: std::mem::take(&mut self.defense),
             seal: std::mem::take(&mut self.seal),
             ..State::default()
         };
@@ -377,6 +399,8 @@ impl State {
             "services": services,
             "decoys": decoys,
             "known": self.known,
+            "to_check": self.network.to_check(),
+            "isolated": self.defense.isolated.keys().collect::<Vec<_>>(),
             "last": self.last,
         })
     }

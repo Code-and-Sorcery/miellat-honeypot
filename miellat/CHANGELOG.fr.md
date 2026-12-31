@@ -2,6 +2,20 @@
 
 [English](CHANGELOG.md) · **Français**
 
+## 0.9.0
+
+- **Scan du réseau** : l'app cherche les appareils de la maison et leurs services ouverts, puis dit quoi
+  corriger. À la demande, ou chaque nuit si vous le choisissez. Elle signale aussi les nouveaux appareils.
+- **Une seule fiche par appareil** : alertes, services ouverts, conseils après une attaque et actions, avec des
+  filtres pour voir ceux à traiter, isolés ou ignorés.
+- **Isoler un appareil**, pour 1 h, 24 h ou jusqu'à nouvel ordre. Miellat demande, votre maison agit : routeur,
+  prise ou script, à choisir dans l'automatisation. Réimportez le blueprint pour en profiter.
+- **Menu** en haut de la page sur ordinateur, en bas sur téléphone, avec le nombre d'éléments à traiter. Les pages
+  tiennent dans la hauteur de l'écran sur ordinateur, et s'animent, sauf si votre appareil demande de réduire les animations.
+- **Notifications facultatives** : un réglage, non recommandé, pour ne plus se les voir proposer.
+- Le panneau transmet désormais à l'app le nom, l'adresse IP et l'adresse MAC des appareils connus de Home
+  Assistant. Ils restent chez vous, et un bouton les efface.
+
 ## 0.8.0
 
 - **Mot de passe piège** : de fausses pages (`/passwords.txt`, `/.env`, `/config.json`) laissent traîner un

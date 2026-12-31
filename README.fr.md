@@ -42,6 +42,8 @@
 - **En français et en anglais** : l'app suit la langue de Home Assistant.
 - **Alertes utiles** : trois niveaux de gravité, événements similaires regroupés, détection des
   balayages et des attaques répétées, et un conseil simple sur la marche à suivre.
+- **Scan du réseau** : trouve les services laissés ouverts sur vos appareils, et dit quoi corriger.
+- **Isoler un appareil** : un bouton, votre routeur ou une prise s'en charge, et tout est rétabli à l'heure dite.
 - **Mot de passe piège** : un faux mot de passe laissé en évidence. Qui s'en sert se trahit.
 - **Votre maison réagit** : lampes en rouge, sirène, annonce vocale, image de caméra. Choisissez vos
   appareils dans une liste, quelle que soit leur marque.
@@ -49,10 +51,10 @@
   choisissant par son nom, pour une heure ou pour toujours.
 - **Fait pour vos automatisations** : chaque alerte peut déclencher vos actions, un bouton à vous
   s'ajoute aux notifications, et une [API documentée](docs/api.fr.md) commande le reste.
-- **Minuscule** : image d'environ 0,5 Mo, environ 1 Mo de mémoire. Un Home Assistant Green suffit largement.
+- **Minuscule** : image d'environ 0,8 Mo, environ 1 Mo de mémoire. Un Home Assistant Green suffit largement.
 - **Peu de droits** : l'app n'a pas accès à l'API de Home Assistant. Pas de root, pas de shell, profil
-  AppArmor. Seul le panneau, dans votre navigateur, lit la langue et le nom de vos appareils ; l'app ne
-  reçoit que la langue, et l'adresse des appareils que vous ignorez.
+  AppArmor. Le panneau, dans votre navigateur, lui transmet seulement la langue, l'adresse de votre réseau, et
+  le nom, l'IP et la MAC de vos appareils. L'app ne peut rien commander : elle demande, vous choisissez qui agit.
 - **Discrète avec vos données** : les mots de passe tapés ne sont jamais enregistrés ni envoyés.
 - **Rien ne sort de chez vous** : aucun service externe, aucune télémétrie. Seules les notifications
   passent par l'app mobile de Home Assistant.
@@ -93,8 +95,8 @@ La page web peut aussi imiter une caméra ou une imprimante, ou être remplacée
 
 ## Ce qu'il ne fait pas
 
-- Il **détecte**, il ne bloque rien.
-- Il ne voit que ce qui touche ses leurres, pas le reste du réseau.
+- Il ne bloque rien **de lui-même** : isoler un appareil demande votre accord, et une action que vous choisissez.
+- Il ne lit pas le trafic du réseau. Il voit ce qui touche ses leurres, et ce qui répond à son scan.
 
 Détails, réglages et limites : [documentation](miellat/DOCS.fr.md). Pour vos automatisations : [API](docs/api.fr.md).
 
@@ -117,8 +119,7 @@ Pour publier : même version dans `miellat/config.yaml`, `miellat/Cargo.toml` et
 ## Plus tard, peut-être
 
 Plusieurs capteurs et corrélation, faux login SSH complet, leurres SMB et RDP plus réalistes,
-faux shell, intégration Home Assistant dédiée, blocage d'un appareil après validation, détection
-réseau (ARP, DHCP, nouvel appareil) dans une app séparée.
+faux shell, intégration Home Assistant dédiée.
 
 Exclus par principe : contre-attaque, exposition sur Internet, enregistrement des mots de passe.
 

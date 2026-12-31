@@ -7,7 +7,7 @@ fn discovery_fits_in_one_packet() {
     assert!(text.len() < 30 * 1024, "{}", text.len());
     assert_eq!(
         discovery(Lang::En)["components"].as_object().unwrap().len(),
-        61
+        62
     );
 }
 

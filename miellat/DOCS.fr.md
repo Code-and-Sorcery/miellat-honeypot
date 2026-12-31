@@ -14,8 +14,11 @@ Si l'app refuse de démarrer, un port est sans doute déjà pris : voir *Leurres
 ### 2. Recevoir les alertes
 
 Le panneau a cinq onglets : l'accueil, qui dit si tout est calme ou ce qui se passe, les alertes, les appareils,
-les pièges et les réglages. Ouvrez-le et suivez le guide : importer l'automatisation, choisir votre téléphone, envoyer un
-test. Il disparaît quand tout fonctionne. Aucun ID à inventer, aucun nom technique à taper.
+les pièges et les réglages. Ouvrez-le et suivez le guide : importer l'automatisation, choisir votre téléphone,
+envoyer un test. Il disparaît quand tout fonctionne. Aucun ID à inventer, aucun nom technique à taper.
+
+Si vous ne voulez pas de notifications, **Ne plus proposer de recevoir les notifications sur votre
+téléphone**, dans l'onglet **Réglages**, masque ce guide. Ce n'est pas recommandé : vous ne verriez une attaque qu'en ouvrant le panneau.
 
 Cette unique automatisation prévient aussi quand le honeypot s'arrête (un honeypot en panne ressemble
 à un réseau sain) et ajoute deux boutons aux notifications : *Ignorer 1 h* et *Toujours ignorer*. Une
@@ -95,7 +98,7 @@ ignorer : c'est utile si l'un de vos appareils, un scanner réseau par exemple, 
 |---|---|---|
 | Une notification | *Ignorer 1 h* ou *Toujours ignorer* | Au choix |
 | Le panneau, *Alertes* ou *Appareils* | **Ignorer** dans l'alerte dépliée ou sur la fiche | De 1 h à 7 jours, ou toujours |
-| Le panneau, *Appareils* | **Ignorer un appareil**, choisi par son nom ou son adresse | De 1 h à 7 jours, ou toujours |
+| Le panneau, *Appareils*, filtre *Ignorés* | **Ignorer un appareil**, choisi par son nom ou son adresse | De 1 h à 7 jours, ou toujours |
 | L'onglet Configuration | *Adresses ignorées* | Tant que l'adresse y figure |
 
 Les noms viennent des intégrations de Home Assistant, celle de votre routeur par exemple. Sans elles, tapez
@@ -144,6 +147,72 @@ Si votre automatisation date d'avant la version 0.8, réimportez d'abord le blue
 dans la liste des blueprints) : vos réglages sont conservés. Si Home Assistant redémarre pendant une
 réaction, les lampes peuvent rester rouges.
 
+## Appareils
+
+L'onglet **Appareils** réunit, sur une seule fiche par appareil, ce qu'il a fait aux leurres, ses services ouverts,
+des conseils et les boutons pour l'isoler ou l'ignorer. Les appareils à traiter viennent en premier ; les filtres
+montrent aussi ceux qui sont isolés ou ignorés.
+
+Après une alerte sérieuse, la fiche donne des conseils : suivez ceux qui vous semblent utiles. L'appareil
+reste à traiter pendant 24 heures, ou jusqu'à ce que vous ouvriez sa fiche si c'est plus tard.
+
+### Scanner le réseau
+
+**Scanner** cherche les appareils de la maison et leurs services ouverts, puis indique ceux à fermer ou à vérifier.
+Rien ne se passe tant que vous n'avez pas lancé un premier scan. Ensuite, dans l'onglet **Réglages**, à vous de choisir un
+scan chaque nuit, vers 3 h, et une notification pour les nouveaux appareils.
+
+- Le scan reste sur votre réseau local et se contente d'ouvrir puis de fermer des connexions, sur une vingtaine
+  de ports courants. Il n'essaie aucun mot de passe. Il ne touche ni Home Assistant, ni l'IPv6.
+- Il signale un risque, pas une faille. **C'est normal** l'accepte ; un nouveau service remet l'appareil dans
+  la liste à traiter.
+- Un appareil en veille ou protégé par un pare-feu peut ne pas répondre.
+- Un autre outil de surveillance de votre réseau peut signaler ce scan.
+
+Pour connaître votre réseau et le nom des appareils, l'app a besoin que vous ouvriez le panneau : lui seul lit ces
+informations dans Home Assistant et les transmet à l'app (nom, adresse IP, adresse MAC). Elles restent sur votre
+machine et ne figurent pas dans les exports. **Oublier ces appareils** les efface ; le panneau les transmet à
+nouveau à la visite suivante.
+
+Un téléphone qui change d'adresse MAC peut réapparaître comme nouvel appareil.
+
+## Isoler un appareil
+
+**Miellat demande, votre maison agit.** L'app ne peut rien couper elle-même : dans l'automatisation **Miellat**,
+ouvrez **Isoler un appareil** et remplissez deux listes d'actions, une pour isoler et une pour rétablir. Si votre
+automatisation date d'avant la version 0.9, réimportez d'abord le blueprint. Il faut MQTT.
+
+| Moyen | Effet |
+|---|---|
+| Blocage par le routeur | Coupe un seul appareil. Dépend de l'intégration de votre routeur |
+| Prise connectée | Éteint un appareil, même en Ethernet. Convient à un appareil précis |
+| Couper un Wi-Fi | Coupe tous les appareils de ce Wi-Fi |
+
+Les variables `ip`, `mac`, `name` et `minutes` sont utilisables. Exemple avec l'intégration TP-Link Router, à
+adapter et à essayer d'abord sur un appareil sans importance :
+
+```yaml
+- action: tplink_router.block_device
+  data:
+    device: IDENTIFIANT_DE_VOTRE_ROUTEUR
+    mac: "{{ mac }}"
+    name: "{{ name }}"
+```
+
+Le bouton **Isoler** se trouve sur la fiche d'un appareil et dans chaque alerte dépliée. Pendant une
+attaque, celui de l'accueil isole d'un coup tous les appareils en cause dans l'heure. Il demande toujours confirmation. Pour un
+appareil critique, la durée proposée est *Jusqu'à nouvel ordre*, sinon 1 h. À la fin de la durée, l'app
+demande de rétablir l'appareil. Si Home Assistant ne confirme pas, le panneau le dit, et le téléphone est
+prévenu quand un appareil n'a pas pu être rétabli.
+
+Ne sont jamais isolés : votre routeur, Home Assistant, les téléphones qui ont l'app Home Assistant quand leur nom
+permet de les reconnaître, l'appareil sur lequel vous consultez le panneau, et ceux que vous protégez avec **Ne
+jamais isoler**. Un appareil dont l'adresse MAC est inconnue ne peut pas être isolé.
+
+Si vous arrêtez ou désinstallez l'app, un appareil isolé le reste : rétablissez-le avant.
+
+Dans l'onglet **Appareils**, le filtre **Isolés** montre les appareils coupés, et l'onglet **Réglages** les dernières actions.
+
 ## Automatiser
 
 Tout ce que fait le honeypot peut déclencher vos automatisations, et tout peut se commander depuis
@@ -180,9 +249,10 @@ inutilisées** dans l'onglet **Configuration**.
 
 ## Limites
 
-- Le honeypot **détecte**, il ne bloque rien.
+- Le honeypot ne bloque rien de lui-même.
 - Il tourne sur la même machine que Home Assistant. L'isolation est forte, pas absolue.
-- Il ne voit que ce qui touche ses leurres, pas le reste du réseau.
-- Avec MQTT, toute personne ayant accès à votre broker peut faire ignorer un appareil.
+- Il voit ce qui touche ses leurres et ce qui répond à son scan, pas le trafic du réseau.
+- Avec MQTT, toute personne ayant accès à votre broker peut faire ignorer un appareil,
+  ou lancer vos actions d'isolement en imitant l'app. Protégez-le par un mot de passe.
 - Un leurre identique à un vrai service ne trompe pas un attaquant attentif. Peu importe : sa visite a
   déjà déclenché l'alerte.

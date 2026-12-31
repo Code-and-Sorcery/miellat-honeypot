@@ -24,8 +24,12 @@ docker create --name "$name" ${security[@]+"${security[@]}"} -v "$name:/data" \
   -p 127.0.0.1::8080 -p 127.0.0.1::2121 "$image" >/dev/null
 docker cp -q "$data/options.json" "$name:/data/options.json"
 docker start "$name" >/dev/null
-sleep 2
-docker logs "$name" 2>&1 | grep -q "ready" || {
+# A busy computer takes longer to start it.
+for _ in $(seq 20); do
+  sleep 0.5
+  if [[ "$(docker logs "$name" 2>&1)" == *ready* ]]; then break; fi
+done
+[[ "$(docker logs "$name" 2>&1)" == *ready* ]] || {
   docker logs "$name"
   sudo -n dmesg 2>/dev/null | grep 'apparmor="DENIED"' | tail -10 || true
   exit 1

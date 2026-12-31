@@ -607,3 +607,263 @@ fn nothing_is_kept_from_ignored_devices() {
     hub.keep(ip("10.0.0.2"), Service::Ftp, &["PWD".into()]);
     assert_eq!(lock(&hub.state).sessions.len(), 1);
 }
+
+const CAMERA: &str = "02:00:5E:10:00:57";
+
+/// A home with a router, Home Assistant, a phone and a camera.
+fn at_home() -> Arc<Hub> {
+    let hub = hub(&[]);
+    let place =
+        br#"{"action":"place","address":"192.168.1.2/24","gateway":"192.168.1.1","offset":60}"#;
+    hub.command(place, false);
+    let hosts = json!({"action": "hosts", "hosts": [
+        {"ip": "192.168.1.1", "name": "Router", "mac": "02:00:5E:10:00:01"},
+        {"ip": "192.168.1.20", "name": "Phone", "mac": "02:00:5E:10:00:20", "phone": true},
+        {"ip": "192.168.1.21", "name": "", "mac": "02:00:5E:10:00:20"},
+        {"ip": "192.168.1.57", "name": "Camera", "mac": CAMERA},
+        {"ip": "192.168.1.58", "name": "No MAC"},
+        {"ip": "192.168.1.59", "name": "", "mac": "02:00:5E:10:00:59"},
+    ]});
+    hub.command(hosts.to_string().as_bytes(), false);
+    hub.command(hosts.to_string().as_bytes(), false);
+    hub
+}
+
+fn guards(hub: &Hub) -> Value {
+    let devices = hub.network();
+    let pair = |d: &Value| (d["ip"].as_str().unwrap().to_string(), d["guard"].clone());
+    devices.as_array().unwrap().iter().map(pair).collect()
+}
+
+fn refused(hub: &Hub, order: Value, remote: bool) -> String {
+    let command = Command::deserialize(&order).unwrap();
+    let before = lock(&hub.state).defense.isolated.len();
+    hub.command(order.to_string().as_bytes(), remote);
+    assert_eq!(lock(&hub.state).defense.isolated.len(), before);
+    hub.run(command, remote).err().unwrap_or_default()
+}
+
+#[test]
+fn some_devices_are_never_isolated() {
+    let hub = at_home();
+    hub.set_viewers(vec![
+        "192.168.1.58".parse().unwrap(),
+        "::1".parse().unwrap(),
+    ]);
+    let expected = json!({"192.168.1.1": "router", "192.168.1.20": "phone",
+        "192.168.1.21": "phone", "192.168.1.57": null, "192.168.1.58": "viewer",
+        "192.168.1.59": null});
+    assert_eq!(guards(&hub), expected);
+    let state = lock(&hub.state);
+    assert_eq!(
+        hub.guard(&state, Ipv4Addr::new(192, 168, 1, 2)),
+        Some("home")
+    );
+    drop(state);
+    hub.command(
+        br#"{"action":"protect","ip":"192.168.1.57","on":true}"#,
+        false,
+    );
+    assert_eq!(guards(&hub)["192.168.1.57"], "chosen");
+    hub.command(
+        br#"{"action":"protect","ip":"192.168.1.57","on":false}"#,
+        false,
+    );
+    assert!(guards(&hub)["192.168.1.57"].is_null());
+    let unknown = json!({"action": "protect", "ip": "192.168.1.58", "on": true});
+    assert!(refused(&hub, unknown, false).contains("not known"));
+}
+
+#[test]
+fn isolating_needs_everything_to_be_right() {
+    let hub = at_home();
+    let order =
+        |ip: &str, mac: &str| json!({"action": "isolate", "ip": ip, "mac": mac, "minutes": 60});
+    let camera = order("192.168.1.57", CAMERA);
+    assert!(refused(&hub, camera.clone(), false).contains("MQTT"));
+    hub.online.store(true, Relaxed);
+    assert!(refused(&hub, camera.clone(), false).contains("automation"));
+    hub.command(br#"{"action":"ready","isolates":true}"#, true);
+    hub.command(br#"{"action":"ready","isolates":true}"#, true);
+    assert_eq!(hub.panel()["defense"]["ready"], true);
+    let phone = order("192.168.1.20", "02:00:5E:10:00:20");
+    assert!(refused(&hub, phone, false).contains("protected"));
+    for (ip, mac) in [
+        ("192.168.1.57", "02:00:5E:10:00:58"),
+        ("192.168.1.58", CAMERA),
+        ("192.168.1.58", ""),
+    ] {
+        assert!(refused(&hub, order(ip, mac), false).contains("changed"));
+    }
+    // Whoever reaches the broker cannot cut a device off.
+    hub.command(camera.to_string().as_bytes(), true);
+    assert!(lock(&hub.state).defense.isolated.is_empty());
+
+    hub.command(camera.to_string().as_bytes(), false);
+    assert_eq!(
+        hub.panel()["defense"]["isolated"]["192.168.1.57"]["phase"],
+        "asked"
+    );
+    assert!(refused(&hub, camera.clone(), false).contains("already"));
+    hub.command(
+        br#"{"action":"isolated","ip":"192.168.1.57","on":true}"#,
+        true,
+    );
+    assert_eq!(
+        hub.panel()["defense"]["isolated"]["192.168.1.57"]["phase"],
+        "isolated"
+    );
+    assert_eq!(hub.panel()["summary"]["isolated"][0], "192.168.1.57");
+
+    // Restored from the broker: the phone is told.
+    while hub.next_queued().is_some() {}
+    let restore = json!({"action": "restore", "ip": "192.168.1.57"});
+    hub.command(restore.to_string().as_bytes(), true);
+    assert_eq!(hub.next_queued().unwrap().kind, Kind::Setting);
+    hub.command(
+        br#"{"action":"isolated","ip":"192.168.1.57","on":false}"#,
+        true,
+    );
+    assert!(refused(&hub, restore, false).contains("not isolated"));
+    // The order arrives after the end: nothing to send.
+    hub.order(&Order {
+        ip: Ipv4Addr::new(192, 168, 1, 57),
+        isolate: false,
+    });
+
+    // Without a name, the address does.
+    let unnamed = order("192.168.1.59", "02-00-5e-10-00-59");
+    hub.command(unnamed.to_string().as_bytes(), false);
+    let isolated = &hub.panel()["defense"]["isolated"];
+    assert_eq!(isolated["192.168.1.59"]["name"], "192.168.1.59");
+    assert_eq!(isolated["192.168.1.59"]["mac"], "02:00:5E:10:00:59");
+
+    let mut state = lock(&hub.state);
+    for i in 0..MAX_ISOLATED as u32 {
+        let ip = Ipv4Addr::from_bits(i);
+        state
+            .defense
+            .isolate(0, ip, String::new(), String::new(), None);
+    }
+    drop(state);
+    assert!(refused(&hub, camera, false).contains("too many"));
+}
+
+#[test]
+fn a_device_that_does_not_come_back_is_told() {
+    for (language, words) in [(Lang::Fr, "rétabli"), (Lang::En, "restored")] {
+        let hub = at_home();
+        lock(&hub.state).language = Some(language);
+        hub.defend();
+        let ip = Ipv4Addr::new(192, 168, 1, 57);
+        let mac = CAMERA.to_string();
+        lock(&hub.state)
+            .defense
+            .isolate(0, ip, mac, "Camera".into(), Some(1));
+        hub.defend();
+        assert_eq!(
+            hub.panel()["defense"]["isolated"]["192.168.1.57"]["phase"],
+            "asked"
+        );
+        hub.online.store(true, Relaxed);
+        (0..30).for_each(|_| hub.defend());
+        assert_eq!(
+            hub.panel()["defense"]["isolated"]["192.168.1.57"]["phase"],
+            "stuck"
+        );
+        assert!(hub.next_queued().unwrap().message.contains(words));
+        assert!(hub.next_queued().is_none());
+    }
+}
+
+#[test]
+fn every_decoy_is_turned_on_at_once() {
+    let hub = at_home();
+    let on = |hub: &Hub| {
+        let panel = hub.panel();
+        let decoys = panel["summary"]["decoys"].as_object().unwrap().clone();
+        decoys.values().filter(|on| **on == true).count()
+    };
+    let all = on(&hub);
+    for service in ["ftp", "ssh"] {
+        let order = json!({"action": "decoy", "service": service, "on": false});
+        hub.command(order.to_string().as_bytes(), false);
+    }
+    assert_eq!(on(&hub), all - 2);
+    hub.command(br#"{"action":"all_decoys"}"#, false);
+    assert_eq!(on(&hub), all);
+}
+
+#[test]
+fn phone_notifications_are_no_longer_offered() {
+    let hub = at_home();
+    let order = |on: bool| json!({"action": "no_phone", "on": on}).to_string();
+    assert_eq!(hub.panel()["no_phone"], false);
+    hub.command(order(true).as_bytes(), true);
+    assert_eq!(hub.panel()["no_phone"], false, "only from the panel");
+    hub.command(order(true).as_bytes(), false);
+    hub.command(br#"{"action":"clear"}"#, false);
+    assert_eq!(
+        hub.panel()["no_phone"],
+        true,
+        "kept when alerts are cleared"
+    );
+    hub.command(order(false).as_bytes(), false);
+    assert_eq!(hub.panel()["no_phone"], false);
+}
+
+#[test]
+fn new_devices_are_told_when_asked() {
+    let hub = at_home();
+    assert!(hub.expects(Ipv4Addr::new(192, 168, 1, 57)));
+    hub.scan_start(2);
+    hub.scan_step();
+    assert_eq!(hub.panel()["network"]["scanning"], json!([1, 2]));
+    let found = |last: u8| (Ipv4Addr::new(192, 168, 1, last), vec![80]);
+    hub.scan_end(vec![found(1)]);
+    hub.scan_end(vec![found(100)]);
+    assert!(hub.next_queued().is_none(), "off by default");
+    for order in ["tell_new", "nightly"] {
+        let order = json!({"action": order, "on": true});
+        hub.command(order.to_string().as_bytes(), false);
+    }
+    assert_eq!(hub.panel()["network"]["nightly"], true);
+    std::thread::sleep(Duration::from_millis(1100));
+    hub.scan_end(vec![found(57), found(101)]);
+    let event = hub.next_queued().unwrap();
+    assert_eq!(event.kind, Kind::NewDevice);
+    assert_eq!(event.message, "Camera (192.168.1.57), 192.168.1.101");
+    std::thread::sleep(Duration::from_millis(1100));
+    hub.scan_end((110..120).map(found).collect());
+    assert!(
+        hub.next_queued()
+            .unwrap()
+            .message
+            .ends_with("192.168.1.114…")
+    );
+
+    assert_eq!(hub.panel()["network"]["to_check"], 13);
+    let accept = |ip: &str| json!({"action": "accept", "ip": ip, "on": true});
+    hub.command(accept("192.168.1.101").to_string().as_bytes(), false);
+    assert_eq!(hub.panel()["summary"]["to_check"], 12);
+    assert!(refused(&hub, accept("192.168.1.200"), false).contains("unknown"));
+    hub.command(br#"{"action":"forget_network"}"#, false);
+    assert_eq!(hub.network(), json!([]));
+}
+
+#[test]
+fn settling_traps_and_clearing() {
+    let hub = at_home();
+    hub.command(br#"{"action":"settle","ip":"10.0.0.1"}"#, false);
+    assert!(hub.panel()["defense"]["settled"]["10.0.0.1"].is_u64());
+    hub.command(br#"{"action":"trap","name":"NAS"}"#, false);
+    hub.command(br#"{"action":"seen","name":"NAS"}"#, false);
+    assert!(hub.panel()["traps"]["NAS"]["seen"].is_u64());
+    let other = json!({"action": "seen", "name": "other"});
+    assert!(refused(&hub, other, false).contains("unknown"));
+    hub.command(br#"{"action":"check"}"#, false);
+    hub.command(br#"{"action":"clear"}"#, false);
+    let panel = hub.panel();
+    assert_eq!(panel["defense"]["settled"], json!({}));
+    assert_eq!(panel["network"]["ready"], true);
+}

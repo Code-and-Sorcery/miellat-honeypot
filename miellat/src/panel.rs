@@ -17,7 +17,8 @@ pub const PROXY: &str = "172.30.32.2";
 const PORT: u16 = 8099;
 const TIMEOUT: Duration = SECOND.saturating_mul(10);
 const MAX_HEAD: usize = 16_384;
-const MAX_BODY: usize = 1_024;
+/// The list of the devices of the home is the longest request.
+const MAX_BODY: usize = 65_536;
 
 pub async fn listen() -> Result<TcpListener> {
     TcpListener::bind((Ipv4Addr::UNSPECIFIED, PORT)).await
@@ -37,6 +38,17 @@ pub async fn serve(listener: TcpListener, proxy: IpAddr, hub: Arc<Hub>) {
     }
 }
 
+/// Devices this request comes from, as told by the Home Assistant proxy.
+fn viewers(head: &str) -> Vec<IpAddr> {
+    let forwarded = head.lines().filter_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        name.eq_ignore_ascii_case("x-forwarded-for")
+            .then_some(value)
+    });
+    let addresses = forwarded.flat_map(|value| value.split(','));
+    addresses.filter_map(|ip| ip.trim().parse().ok()).collect()
+}
+
 async fn answer(stream: TcpStream, hub: &Hub) -> Result<()> {
     let mut stream = BufReader::new(stream);
     let mut head = Vec::new();
@@ -50,6 +62,7 @@ async fn answer(stream: TcpStream, hub: &Hub) -> Result<()> {
 
     // A page from another site cannot add this header without permission.
     let ours = head.to_ascii_lowercase().contains("\r\nx-miellat: 1\r\n");
+    hub.set_viewers(viewers(&head));
     let (status, kind, content) = match (request.method, request.path) {
         ("GET", "/") => (
             "200 OK",
@@ -59,6 +72,7 @@ async fn answer(stream: TcpStream, hub: &Hub) -> Result<()> {
         ("GET", "/data") => ("200 OK", "application/json", hub.panel().to_string()),
         ("GET", "/alerts") => ("200 OK", "application/json", hub.alerts().to_string()),
         ("GET", "/devices") => ("200 OK", "application/json", hub.devices().to_string()),
+        ("GET", "/network") => ("200 OK", "application/json", hub.network().to_string()),
         ("GET", "/miellat.json") => ("200 OK", "application/json", hub.alerts().to_string()),
         ("GET", "/miellat.csv") => ("200 OK", "text/csv", hub.csv()),
         ("POST", "/command") if ours => {

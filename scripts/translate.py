@@ -46,6 +46,14 @@ WORDS = {
     "Voix des enceintes": "Voice of the speakers",
     "Un service de synthèse vocale, nécessaire pour les annonces.": "A text-to-speech service, needed for announcements.",
     "Caméra à joindre à la notification": "Camera to attach to the notification",
+    "Isoler un appareil": "Isolate a device",
+    "Facultatif. Miellat demande, votre maison agit : blocage par votre routeur, prise connectée,\n        script. Remplissez les deux listes, l'une défait ce que fait l'autre.":
+        "Optional. Miellat asks, your home acts: block by your router, smart plug, script. Fill in\n        both lists, one undoes what the other does.",
+    "Actions pour isoler": "Actions to isolate",
+    "Les variables ip, mac, name et minutes sont utilisables dans les modèles. Une demande peut\n            arriver deux fois : la refaire ne doit rien changer.":
+        "The variables ip, mac, name and minutes can be used in templates. A request may arrive\n            twice: doing it again must change nothing.",
+    "Actions pour rétablir": "Actions to restore",
+    "Les mêmes variables sont utilisables.": "The same variables can be used.",
     "Gravité minimale": "Minimum severity",
     "Toute connexion": "Any connection",
     "Tentatives d'identification et attaques": "Login attempts and attacks",

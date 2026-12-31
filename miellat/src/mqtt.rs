@@ -83,6 +83,7 @@ pub async fn run(hub: Arc<Hub>, supervisor: String, token: String) {
         loop {
             sleep(RESEND).await;
             again.resend(RESEND);
+            again.defend();
             again.refresh_state();
         }
     });
@@ -95,6 +96,7 @@ pub async fn run(hub: Arc<Hub>, supervisor: String, token: String) {
                 describe(&hub);
                 let _ = client.try_publish(TOPIC_STATUS, QoS::AtLeastOnce, true, "online");
                 hub.publish_state();
+                hub.ask_ready();
             }
             // A retained command would be replayed at every start: ignored.
             Ok(Event::Incoming(Packet::Publish(p))) if p.topic == TOPIC_COMMAND && !p.retain => {
@@ -146,6 +148,7 @@ fn french(name: &str) -> String {
         "Alerts 24 h" => "Alertes sur 24 h",
         "Alerts 7 days" => "Alertes sur 7 jours",
         "Ignored devices" => "Appareils ignorés",
+        "Devices to check" => "Appareils à vérifier",
         "Pause alerts for 1 h" => "Mettre en pause 1 h",
         "Clear alerts" => "Effacer les alertes",
         "Send test alert" => "Envoyer une alerte de test",
@@ -264,6 +267,16 @@ fn discovery(lang: Lang) -> Value {
                 "json_attributes_template":
                     "{{ {'addresses': value_json.known, 'ignored': value_json.ignored} | tojson }}",
             }),
+        ),
+    );
+    add(
+        "to_check",
+        "sensor",
+        "Devices to check",
+        "mdi:lan-check",
+        merge(
+            state("{{ value_json.to_check }}"),
+            json!({"state_class": "measurement", "entity_category": "diagnostic"}),
         ),
     );
     for service in Service::ALL {
