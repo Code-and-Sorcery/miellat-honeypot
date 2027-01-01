@@ -1,0 +1,67 @@
+# Written by scripts/translate.py from isolement_unifi.yaml: do not edit.
+blueprint:
+  name: Miellat - Isolate with a UniFi router
+  description: >-
+    Cuts a device off the network when Miellat asks, with the UniFi Network integration. In the
+    options of the integration, add the devices to isolate to the network access controlled
+    clients. Needs MQTT.
+  domain: automation
+  author: Code and Sorcery
+  source_url: https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/blueprints/automation/miellat/isolation_unifi.yaml
+  homeassistant:
+    min_version: "2027.1.0"
+
+mode: queued
+max: 100
+
+triggers:
+  - trigger: mqtt
+    topic: miellat/isolate
+
+variables:
+  order: "{{ trigger.payload_json | default({}, true) }}"
+  way: "{{ this.entity_id }}"
+  mac: "{{ order.mac | default('', true) }}"
+  switches: >-
+    {% set found = namespace(all=[]) %}
+    {% for entity in integration_entities('unifi')
+       if entity.startswith('switch.') and states(entity) != 'unavailable' and state_attr(entity, 'device_class') == 'switch' %}
+      {% for kind, address in device_attr(entity, 'connections') or [] if kind == 'mac' %}
+        {% set found.all = found.all + [{'mac': address, 'switch': entity}] %}
+      {% endfor %}
+    {% endfor %}
+    {{ found.all }}
+  target: >-
+    {{ switches | selectattr('mac', 'eq', mac | lower) | map(attribute='switch') | first | default('') }}
+
+conditions:
+  - condition: template
+    value_template: "{{ order.action == 'check' or order.action in ['isolate', 'restore'] and order.way == way }}"
+
+actions:
+  - choose:
+      - conditions: "{{ order.action == 'check' }}"
+        sequence:
+          - action: mqtt.publish
+            data:
+              topic: miellat/command
+              qos: 1
+              payload: >-
+                {{ {'action': 'ready', 'id': way, 'kind': 'unifi', 'shared': false,
+                    'macs': (switches | map(attribute='mac') | list)[:300]} | to_json }}
+    default:
+      - if: "{{ target == '' }}"
+        then:
+          - stop: No switch for this device.
+            error: true
+      - action: "{{ 'switch.turn_on' if order.action == 'isolate' else 'switch.turn_off' }}"
+        target:
+          entity_id: "{{ target }}"
+      - wait_template: "{{ is_state(target, 'on' if order.action == 'isolate' else 'off') }}"
+        timeout: "00:01:00"
+        continue_on_timeout: false
+      - action: mqtt.publish
+        data:
+          topic: miellat/command
+          qos: 1
+          payload: "{{ {'action': 'isolated', 'id': way, 'ip': order.ip, 'on': order.action == 'isolate'} | to_json }}"

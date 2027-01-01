@@ -15,7 +15,7 @@ Everything goes through MQTT. Messages are in JSON.
 | `miellat/command` | Home Assistant → app | A command |
 | `miellat/result` | app → Home Assistant | The answer to each command |
 
-`miellat/notify` and `miellat/isolate` are reserved for the **Miellat** blueprint: do not use them.
+`miellat/notify` and `miellat/isolate` are reserved for the blueprints of Miellat: do not use them.
 
 ## Alerts
 

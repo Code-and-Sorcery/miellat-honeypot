@@ -18,6 +18,14 @@ mkdir -p "$dir/config/blueprints" "$dir/log"
 cp scripts/ha/configuration.yaml "$dir/config/"
 echo "[]" > "$dir/config/automations.yaml"
 cp -R blueprints/automation "$dir/config/blueprints/"
+# The fake router already has the switch of the next version of Home Assistant.
+sed -i.bak 's/min_version: "2027.1.0"/min_version: "2025.10.0"/' "$dir"/config/blueprints/automation/miellat/*unifi.yaml
+rm "$dir"/config/blueprints/automation/miellat/*.bak
+for router in unifi netgear tplink_router; do
+  mkdir -p "$dir/config/custom_components/$router"
+  cp scripts/ha/router/* "$dir/config/custom_components/$router/"
+  sed "s/DOMAIN/$router/" scripts/ha/router/manifest.json > "$dir/config/custom_components/$router/manifest.json"
+done
 printf 'listener 1883\nallow_anonymous true\n' > "$dir/mosquitto.conf"
 echo '{"language":"auto","webhook_id":"test-alert","heartbeat_webhook_id":"test-beat","cooldown_seconds":1,"slow_down":false}' > "$dir/options.json"
 # Same addresses as Home Assistant: the panel only answers to 172.30.32.2.

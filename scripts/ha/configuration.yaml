@@ -17,6 +17,19 @@ script:
       - action: rest_command.sink
         data:
           payload: {title: "{{ title }}", message: "{{ message }}", data: "{{ data | default({}) }}"}
+  cut_off:
+    sequence:
+      - action: rest_command.sink
+        data:
+          payload: {cut_off: "{{ mac }} {{ name }} {{ ip }} {{ minutes }}"}
+  cut_on:
+    sequence:
+      - action: rest_command.sink
+        data:
+          payload: {cut_on: "{{ mac }} {{ name }} {{ ip }} {{ minutes }}"}
+  cut_broken:
+    sequence:
+      - action: router.is_down
 automation ui: !include automations.yaml
 automation manual:
   - id: alert

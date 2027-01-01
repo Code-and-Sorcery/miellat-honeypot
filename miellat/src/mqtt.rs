@@ -14,6 +14,8 @@ use tokio::time::sleep;
 const BROKER_RETRY: Duration = SECOND.saturating_mul(60);
 const RECONNECT: Duration = SECOND.saturating_mul(10);
 const RESEND: Duration = SECOND.saturating_mul(30);
+/// In rounds of RESEND. An automation may have been added, or its list of devices changed.
+const ASK: u32 = 10;
 const TOPIC_STATUS: &str = "miellat/status";
 const TOPIC_COMMAND: &str = "miellat/command";
 const TOPIC_DISCOVERY: &str = "homeassistant/device/miellat/config";
@@ -80,8 +82,13 @@ pub async fn run(hub: Arc<Hub>, supervisor: String, token: String) {
     let _ = hub.mqtt.set(client.clone());
     let again = hub.clone();
     tokio::spawn(async move {
+        let mut round = 0;
         loop {
             sleep(RESEND).await;
+            round = (round + 1) % ASK;
+            if round == 0 {
+                again.ask_ready();
+            }
             again.resend(RESEND);
             again.defend();
             again.refresh_state();

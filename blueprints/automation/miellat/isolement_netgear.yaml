@@ -1,0 +1,72 @@
+blueprint:
+  name: Miellat - Isoler par un routeur Netgear
+  description: >-
+    Coupe un appareil du réseau quand Miellat le demande, avec l'intégration NETGEAR.
+    Sur le routeur, activez le contrôle d'accès. Dans Home Assistant, activez l'interrupteur de
+    chaque appareil à isoler. Nécessite MQTT.
+  domain: automation
+  author: Code and Sorcery
+  source_url: https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/blueprints/automation/miellat/isolement_netgear.yaml
+  homeassistant:
+    min_version: "2025.10.0"
+
+# Dans l'ordre des demandes : rétablir ne doit jamais passer avant isoler.
+mode: queued
+max: 100
+
+triggers:
+  - trigger: mqtt
+    topic: miellat/isolate
+
+variables:
+  order: "{{ trigger.payload_json | default({}, true) }}"
+  # Le nom sous lequel l'app connaît cette automatisation.
+  way: "{{ this.entity_id }}"
+  mac: "{{ order.mac | default('', true) }}"
+  # Les interrupteurs que l'intégration crée pour les appareils du réseau, et l'adresse de chacun.
+  switches: >-
+    {% set found = namespace(all=[]) %}
+    {% for entity in integration_entities('netgear')
+       if entity.startswith('switch.') and states(entity) != 'unavailable' %}
+      {% for kind, address in device_attr(entity, 'connections') or [] if kind == 'mac' %}
+        {% set found.all = found.all + [{'mac': address, 'switch': entity}] %}
+      {% endfor %}
+    {% endfor %}
+    {{ found.all }}
+  target: >-
+    {{ switches | selectattr('mac', 'eq', mac | lower) | map(attribute='switch') | first | default('') }}
+
+conditions:
+  - condition: template
+    value_template: "{{ order.action == 'check' or order.action in ['isolate', 'restore'] and order.way == way }}"
+
+actions:
+  - choose:
+      # L'app demande qui sait isoler, et quels appareils. macs vide : n'importe lequel.
+      - conditions: "{{ order.action == 'check' }}"
+        sequence:
+          - action: mqtt.publish
+            data:
+              topic: miellat/command
+              qos: 1
+              payload: >-
+                {{ {'action': 'ready', 'id': way, 'kind': 'netgear', 'shared': false,
+                    'macs': (switches | map(attribute='mac') | list)[:300]} | to_json }}
+    default:
+      # Une action qui échoue arrête tout : l'app n'a pas de réponse, et le dit.
+      - if: "{{ target == '' }}"
+        then:
+          - stop: Aucun interrupteur pour cet appareil.
+            error: true
+      - action: "{{ 'switch.turn_on' if order.action == 'restore' else 'switch.turn_off' }}"
+        target:
+          entity_id: "{{ target }}"
+      # Confirmé seulement quand l'interrupteur a vraiment changé.
+      - wait_template: "{{ is_state(target, 'on' if order.action == 'restore' else 'off') }}"
+        timeout: "00:01:00"
+        continue_on_timeout: false
+      - action: mqtt.publish
+        data:
+          topic: miellat/command
+          qos: 1
+          payload: "{{ {'action': 'isolated', 'id': way, 'ip': order.ip, 'on': order.action == 'isolate'} | to_json }}"

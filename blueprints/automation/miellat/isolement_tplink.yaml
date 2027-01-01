@@ -1,0 +1,69 @@
+blueprint:
+  name: Miellat - Isoler par un routeur TP-Link
+  description: >-
+    Coupe un appareil du réseau quand Miellat le demande, avec l'intégration TP-Link Router (HACS).
+    Sur le routeur, le contrôle d'accès doit être activé, en mode liste noire. Nécessite MQTT.
+  domain: automation
+  author: Code and Sorcery
+  source_url: https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/blueprints/automation/miellat/isolement_tplink.yaml
+  homeassistant:
+    min_version: "2025.10.0"
+  input:
+    router:
+      name: Votre routeur
+      selector:
+        device:
+          filter:
+            - integration: tplink_router
+
+# Dans l'ordre des demandes : rétablir ne doit jamais passer avant isoler.
+mode: queued
+max: 100
+
+triggers:
+  - trigger: mqtt
+    topic: miellat/isolate
+
+variables:
+  order: "{{ trigger.payload_json | default({}, true) }}"
+  # Le nom sous lequel l'app connaît cette automatisation.
+  way: "{{ this.entity_id }}"
+  mac: "{{ order.mac | default('', true) }}"
+  name: "{{ order.name | default(order.ip | default(''), true) }}"
+  router: !input router
+
+conditions:
+  - condition: template
+    value_template: "{{ order.action == 'check' or order.action in ['isolate', 'restore'] and order.way == way }}"
+
+actions:
+  - choose:
+      # L'app demande qui sait isoler, et quels appareils. macs vide : n'importe lequel.
+      - conditions: "{{ order.action == 'check' }}"
+        sequence:
+          - action: mqtt.publish
+            data:
+              topic: miellat/command
+              qos: 1
+              payload: >-
+                {{ {'action': 'ready', 'id': way, 'kind': 'tplink', 'shared': false,
+                    'macs': none} | to_json }}
+    default:
+      # Une action qui échoue arrête tout : l'app n'a pas de réponse, et le dit.
+      - if: "{{ order.action == 'isolate' }}"
+        then:
+          - action: tplink_router.block_device
+            data:
+              device: "{{ router }}"
+              mac: "{{ mac }}"
+              name: "{{ name }}"
+        else:
+          - action: tplink_router.unblock_device
+            data:
+              device: "{{ router }}"
+              mac: "{{ mac }}"
+      - action: mqtt.publish
+        data:
+          topic: miellat/command
+          qos: 1
+          payload: "{{ {'action': 'isolated', 'id': way, 'ip': order.ip, 'on': order.action == 'isolate'} | to_json }}"

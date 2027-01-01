@@ -17,7 +17,7 @@ The panel has four tabs: home, which tells whether all is quiet or what is going
 and settings. Open it and follow the guide: import the automation, choose your phone, send a test. It
 disappears once everything works. No ID to make up, no technical name to type.
 
-If you do not want notifications, **Stop offering to receive notifications on your phone**, in the
+If you do not want notifications, **Hide the notifications help**, in the
 **Settings** tab, hides this guide.
 This is not recommended: you would only see an attack by opening the panel.
 
@@ -65,7 +65,12 @@ many there are. Press a line to open what it is about.
 
 *Waiting for Home Assistant* marks a message left without an answer for two minutes; the app tries again by itself.
 Miellat knows what Home Assistant received, not what the phone displayed: an alert below the severity chosen in the
-automation is in the list too. **Clear alerts** empties the list.
+automation is in the list too. In **Settings**, *Saved data*, **Clear alerts** empties the
+list.
+
+The **Activity** tab of the bell keeps the last 200 actions: devices isolated, restored or ignored, scans, pauses,
+decoys, traps and settings. Each line tells whether the action comes from the panel, from Home Assistant or from
+Miellat, but not from which person. Nothing is sent to the phone, and **Clear alerts** does not empty this list.
 
 ## Decoys
 
@@ -161,7 +166,7 @@ lights red.
 The **Devices** tab can be read in two ways, chosen above the list:
 
 - **By device**: a page for each, with the buttons to isolate or ignore it. The **Summary** tells the essentials, the
-  **History** shows each incident with its steps and what to do, and **Services** what is open. The devices to deal with
+  **Alerts** shows each incident with its steps and what to do, and **Services** what is open. The devices to deal with
   come first; the filters also show those that are isolated or ignored.
 - **By date**: every alert, from the latest to the oldest, with a filter by severity. Choose one: the page of the
   device opens on that incident. Handy when several devices are involved.
@@ -186,32 +191,38 @@ Nothing happens until you run a first scan. After that, in the **Settings** tab,
 
 To know your network and the names of the devices, the app needs you to open the panel: it alone reads this in Home
 Assistant and gives it to the app (name, IP address, MAC address). It stays on your machine and is not part of the
-exports. **Forget these devices** erases it; the panel gives it again at the next visit.
+exports. In **Settings**, *Saved data*, **Forget the devices** erases it; the panel gives it again at the next visit.
 
 A phone that changes its MAC address may show up again as a new device.
 
 ## Isolating a device
 
-**Miellat asks, your home acts.** The app cannot cut anything off by itself: in the **Miellat** automation, open
-**Isolate a device** and fill in two lists of actions, one to isolate and one to restore. If your automation is older
-than version 0.9, import the blueprint again first. MQTT is needed.
+**Miellat asks, your home acts.** The app cannot cut anything off by itself: a Home Assistant automation does. MQTT is
+needed. In **Settings**, *How to isolate a device*, a guide helps you choose a means, import its blueprint, then try it.
 
-| Means | Effect |
-|---|---|
-| Block by the router | Cuts off a single device. Depends on the integration of your router |
-| Smart plug | Turns a device off, even on Ethernet. Suits one given device |
-| Turning a Wi-Fi off | Cuts off every device of that Wi-Fi |
+| Means | What is cut off | What it needs |
+|---|---|---|
+| **TP-Link** router | The device alone | The [TP-Link Router](https://github.com/AlexandrErohin/home-assistant-tplink-router) integration (HACS). On the router, access control on, **in blacklist mode**: in whitelist mode, it would cut off the devices that are not in the list |
+| **UniFi** router | The device alone | The UniFi Network integration, and Home Assistant 2027.1 or newer. In its options, add the devices to isolate to the network access controlled clients |
+| **Netgear** router | The device alone | The NETGEAR integration. On the router, access control on. In Home Assistant, the switch of each device to isolate, disabled at first |
+| **Smart plug** | The device plugged into it | One automation for each device, with its MAC address. Never the plug of your router, nor that of Home Assistant |
+| **Wi-Fi** | Every device of that Wi-Fi | The switch of that Wi-Fi in Home Assistant. Never the one Home Assistant uses |
+| **Your scripts** | What your script does | One script to isolate, another to restore. They get `ip`, `mac`, `name` and `minutes` |
 
-The variables `ip`, `mac`, `name` and `minutes` can be used. Example with the TP-Link Router integration, to adapt
-and to try first on a device that does not matter:
+The trial cuts off a device that does not matter, for 5 minutes at most, and asks you whether it worked. The UniFi and
+Netgear blueprints follow the code of their integration, but were not tried on real routers: do this trial.
 
-```yaml
-- action: tplink_router.block_device
-  data:
-    device: ID_OF_YOUR_ROUTER
-    mac: "{{ mac }}"
-    name: "{{ name }}"
-```
+**Several means together**: Miellat takes the closest one to each device, in this order: plug, router, script, Wi-Fi.
+When none suits a device, its page says so, and the phone is told when automatic isolation could do nothing.
+
+**With a Wi-Fi**, isolated devices come back together: at the end of the last isolation, or as soon as you restore one.
+
+**With a script**, an action that fails is reported. But Home Assistant does not tell Miellat that a script ended with
+`stop`, even with `error: true`: it would be taken for a success.
+
+When an automation is deleted or disabled, Miellat forgets it the next time the isolation settings or the **Devices** tab
+are opened. The isolation settings of the former **Miellat** automation are no longer used: import its blueprint again
+to remove them.
 
 The **Isolate** button is on the page of a device.
 The *Isolated* filter also offers **Isolate a device**, chosen by name or address. During an attack,
@@ -222,17 +233,25 @@ told when a device could not be restored.
 
 ### Isolating automatically
 
-In **Settings**, *Scan and isolation*, **Isolate automatically** cuts a device off without asking you, as soon as an
-alert reaches the level you choose. The option is off at first, and needs a way to isolate to be set up.
+In **Settings**, *Scan and isolation*, **Isolate automatically** cuts a device off without asking you, as soon as it
+raises an alert. The option is off at first. As long as no way to isolate is set up, a badge
+reminds you that it cannot cut anything off.
 
-| Level | What isolates | Duration |
+Each severity has its own time: *No*, 1 h, 6 h, 24 h, 7 days, or ∞ (until you decide).
+
+| Severity | Examples | Time at first |
 | --- | --- | --- |
-| **Critical** | Critical alerts only | Until you decide |
-| **High** | High and critical alerts | 1 h for a high alert |
-| **Low** | The slightest contact with a decoy, even by mistake | 1 h for a low or high alert |
+| **Critical** | Intrusion in a decoy, installation of a virus | Until you decide |
+| **High** | Passwords tried, trap page requested | 7 days |
+| **Low** | The slightest contact with a decoy, even by mistake | 24 h |
 
-A critical alert always isolates until you decide, even if the device was already isolated for 1 h. The phone is told
-each time. For a device not to be cut off again, choose **Never isolate** on its page.
+Not to cut a device off at the slightest contact, choose *No* for **Low**.
+
+If a more serious alert comes during an automatic isolation, the longest time wins: it never gets shorter. A change
+applies to the next isolations. With a limited time, an infected device is back on the network at the end: for a
+critical alert, prefer ∞.
+
+The phone is told each time. For a device not to be cut off again, choose **Never isolate** on its page.
 
 The SNMP, TFTP and NTP decoys never isolate by themselves: the address that contacts them can be forged, and someone
 could have an innocent device cut off. Miellat uses the MAC address known when the panel was last opened: if your
@@ -249,7 +268,7 @@ sources disagree, Miellat keeps neither: better not to isolate than to cut off t
 
 If you stop or uninstall the app, an isolated device stays isolated: restore it first.
 
-In the **Devices** tab, the **Isolated** filter shows the devices cut off, and the **Settings** tab the latest actions.
+In the **Devices** tab, the **Isolated** filter shows the devices cut off.
 
 ## Automate
 

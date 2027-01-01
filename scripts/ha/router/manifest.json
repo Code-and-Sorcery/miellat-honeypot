@@ -1,0 +1,1 @@
+{"domain": "DOMAIN", "name": "Fake router", "version": "1.0.0", "config_flow": true, "codeowners": [], "documentation": "https://example.com", "iot_class": "calculated"}

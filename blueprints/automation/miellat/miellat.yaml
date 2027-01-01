@@ -163,28 +163,6 @@ blueprint:
           default: []
           selector:
             action:
-    defense:
-      name: Isoler un appareil
-      description: >-
-        Facultatif. Miellat demande, votre maison agit : blocage par votre routeur, prise connectée,
-        script. Remplissez les deux listes, l'une défait ce que fait l'autre.
-      icon: mdi:shield-lock
-      collapsed: true
-      input:
-        isolate_actions:
-          name: Actions pour isoler
-          description: >-
-            Les variables ip, mac, name et minutes sont utilisables dans les modèles. Une demande peut
-            arriver deux fois : la refaire ne doit rien changer.
-          default: []
-          selector:
-            action:
-        restore_actions:
-          name: Actions pour rétablir
-          description: Les mêmes variables sont utilisables.
-          default: []
-          selector:
-            action:
 
 # Rien n'attend un appui sur un bouton : une rafale d'alertes n'en cache aucune.
 mode: parallel
@@ -194,9 +172,6 @@ triggers:
   - trigger: mqtt
     id: alert
     topic: miellat/notify
-  - trigger: mqtt
-    id: isolate
-    topic: miellat/isolate
   - trigger: state
     id: offline
     entity_id: !input running
@@ -227,7 +202,7 @@ variables:
   voice: !input voice
   camera: !input camera
   levels: {low: 1, high: 2, critical: 3, info: 4, test: 4}
-  data: "{{ trigger.payload_json if trigger.id in ['alert', 'isolate'] else {} }}"
+  data: "{{ trigger.payload_json if trigger.id == 'alert' else {} }}"
   # Langue de l'app : elle suit celle de Home Assistant.
   french: >-
     {{ (data.language if data.language is defined else state_attr(running, 'language'))
@@ -248,10 +223,6 @@ variables:
     {% set given = data.severity | default('') %}
     {{ {'low': 'high', 'high': 'critical'}.get(given, given) if watchful else given }}
   ip: "{{ pressed.split('_')[2] | default('') if pressed else data.ip | default('', true) }}"
-  # Pour isoler un appareil. La MAC est de la forme 00:11:22:AA:BB:CC.
-  mac: "{{ data.mac | default('', true) }}"
-  name: "{{ data.name | default(ip, true) }}"
-  minutes: "{{ data.minutes | default(0, true) }}"
   # Nom connu de Home Assistant pour cette adresse, si une intégration le fournit.
   device: >-
     {{ states.device_tracker | selectattr('attributes.ip', 'defined')
@@ -305,40 +276,6 @@ actions:
                     message: >-
                       {{ "L'app Miellat ne répond plus. Vérifiez qu'elle est démarrée." if french
                          else 'The Miellat app no longer answers. Check that it is started.' }}
-      - conditions:
-          - condition: trigger
-            id: isolate
-        sequence:
-          - choose:
-              - conditions: "{{ data.action == 'check' }}"
-                sequence:
-                  - variables:
-                      isolate_actions: !input isolate_actions
-                      restore_actions: !input restore_actions
-                  - action: mqtt.publish
-                    data:
-                      topic: miellat/command
-                      qos: 1
-                      payload: >-
-                        {{ {'action': 'ready',
-                            'isolates': isolate_actions | count > 0 and restore_actions | count > 0} | to_json }}
-              # Une action qui échoue arrête tout : l'app n'a pas de réponse, et le dit.
-              - conditions: "{{ data.action == 'isolate' }}"
-                sequence:
-                  - sequence: !input isolate_actions
-                  - action: mqtt.publish
-                    data:
-                      topic: miellat/command
-                      qos: 1
-                      payload: "{{ {'action': 'isolated', 'ip': ip, 'on': true} | to_json }}"
-              - conditions: "{{ data.action == 'restore' }}"
-                sequence:
-                  - sequence: !input restore_actions
-                  - action: mqtt.publish
-                    data:
-                      topic: miellat/command
-                      qos: 1
-                      payload: "{{ {'action': 'isolated', 'ip': ip, 'on': false} | to_json }}"
     default:
       # Accusé de réception : sans lui, l'app renvoie l'alerte (Home Assistant redémarrait).
       - action: mqtt.publish

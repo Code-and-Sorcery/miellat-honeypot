@@ -163,28 +163,6 @@ blueprint:
           default: []
           selector:
             action:
-    defense:
-      name: Isolate a device
-      description: >-
-        Optional. Miellat asks, your home acts: block by your router, smart plug, script. Fill in
-        both lists, one undoes what the other does.
-      icon: mdi:shield-lock
-      collapsed: true
-      input:
-        isolate_actions:
-          name: Actions to isolate
-          description: >-
-            The variables ip, mac, name and minutes can be used in templates. A request may arrive
-            twice: doing it again must change nothing.
-          default: []
-          selector:
-            action:
-        restore_actions:
-          name: Actions to restore
-          description: The same variables can be used.
-          default: []
-          selector:
-            action:
 
 mode: parallel
 max: 100
@@ -193,9 +171,6 @@ triggers:
   - trigger: mqtt
     id: alert
     topic: miellat/notify
-  - trigger: mqtt
-    id: isolate
-    topic: miellat/isolate
   - trigger: state
     id: offline
     entity_id: !input running
@@ -225,7 +200,7 @@ variables:
   voice: !input voice
   camera: !input camera
   levels: {low: 1, high: 2, critical: 3, info: 4, test: 4}
-  data: "{{ trigger.payload_json if trigger.id in ['alert', 'isolate'] else {} }}"
+  data: "{{ trigger.payload_json if trigger.id == 'alert' else {} }}"
   french: >-
     {{ (data.language if data.language is defined else state_attr(running, 'language'))
        | default('en', true) == 'fr' }}
@@ -243,9 +218,6 @@ variables:
     {% set given = data.severity | default('') %}
     {{ {'low': 'high', 'high': 'critical'}.get(given, given) if watchful else given }}
   ip: "{{ pressed.split('_')[2] | default('') if pressed else data.ip | default('', true) }}"
-  mac: "{{ data.mac | default('', true) }}"
-  name: "{{ data.name | default(ip, true) }}"
-  minutes: "{{ data.minutes | default(0, true) }}"
   device: >-
     {{ states.device_tracker | selectattr('attributes.ip', 'defined')
        | selectattr('attributes.ip', 'eq', ip) | map(attribute='name') | first | default('')
@@ -295,39 +267,6 @@ actions:
                     message: >-
                       {{ "L'app Miellat ne répond plus. Vérifiez qu'elle est démarrée." if french
                          else 'The Miellat app no longer answers. Check that it is started.' }}
-      - conditions:
-          - condition: trigger
-            id: isolate
-        sequence:
-          - choose:
-              - conditions: "{{ data.action == 'check' }}"
-                sequence:
-                  - variables:
-                      isolate_actions: !input isolate_actions
-                      restore_actions: !input restore_actions
-                  - action: mqtt.publish
-                    data:
-                      topic: miellat/command
-                      qos: 1
-                      payload: >-
-                        {{ {'action': 'ready',
-                            'isolates': isolate_actions | count > 0 and restore_actions | count > 0} | to_json }}
-              - conditions: "{{ data.action == 'isolate' }}"
-                sequence:
-                  - sequence: !input isolate_actions
-                  - action: mqtt.publish
-                    data:
-                      topic: miellat/command
-                      qos: 1
-                      payload: "{{ {'action': 'isolated', 'ip': ip, 'on': true} | to_json }}"
-              - conditions: "{{ data.action == 'restore' }}"
-                sequence:
-                  - sequence: !input restore_actions
-                  - action: mqtt.publish
-                    data:
-                      topic: miellat/command
-                      qos: 1
-                      payload: "{{ {'action': 'isolated', 'ip': ip, 'on': false} | to_json }}"
     default:
       - action: mqtt.publish
         continue_on_error: true

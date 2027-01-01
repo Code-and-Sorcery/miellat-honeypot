@@ -608,6 +608,8 @@ fn nothing_is_kept_from_ignored_devices() {
     assert_eq!(lock(&hub.state).sessions.len(), 1);
 }
 
+/// The answer of an automation that isolates any device.
+const READY: &[u8] = br#"{"action":"ready","id":"automation.cut","kind":"tplink","macs":null}"#;
 const CAMERA: &str = "02:00:5E:10:00:57";
 
 /// A home with a router, Home Assistant, a phone and a camera.
@@ -682,9 +684,9 @@ fn isolating_needs_everything_to_be_right() {
     let camera = order("192.168.1.57", CAMERA);
     assert!(refused(&hub, camera.clone(), false).contains("MQTT"));
     hub.online.store(true, Relaxed);
-    assert!(refused(&hub, camera.clone(), false).contains("automation"));
-    hub.command(br#"{"action":"ready","isolates":true}"#, true);
-    hub.command(br#"{"action":"ready","isolates":true}"#, true);
+    assert!(refused(&hub, camera.clone(), false).contains("no automation"));
+    hub.command(READY, true);
+    hub.command(READY, true);
     assert_eq!(hub.panel()["defense"]["ready"], true);
     let phone = order("192.168.1.20", "02:00:5E:10:00:20");
     assert!(refused(&hub, phone, false).contains("protected"));
@@ -706,7 +708,7 @@ fn isolating_needs_everything_to_be_right() {
     );
     assert!(refused(&hub, camera.clone(), false).contains("already"));
     hub.command(
-        br#"{"action":"isolated","ip":"192.168.1.57","on":true}"#,
+        br#"{"action":"isolated","id":"automation.cut","ip":"192.168.1.57","on":true}"#,
         true,
     );
     assert_eq!(
@@ -721,7 +723,7 @@ fn isolating_needs_everything_to_be_right() {
     hub.command(restore.to_string().as_bytes(), true);
     assert_eq!(hub.next_queued().unwrap().kind, Kind::Setting);
     hub.command(
-        br#"{"action":"isolated","ip":"192.168.1.57","on":false}"#,
+        br#"{"action":"isolated","id":"automation.cut","ip":"192.168.1.57","on":false}"#,
         true,
     );
     assert!(refused(&hub, restore, false).contains("not isolated"));
@@ -741,9 +743,15 @@ fn isolating_needs_everything_to_be_right() {
     let mut state = lock(&hub.state);
     for i in 0..MAX_ISOLATED as u32 {
         let ip = Ipv4Addr::from_bits(i);
-        state
-            .defense
-            .isolate(0, ip, String::new(), String::new(), None, false);
+        state.defense.isolate(
+            0,
+            ip,
+            String::new(),
+            String::new(),
+            None,
+            false,
+            String::new(),
+        );
     }
     drop(state);
     assert!(refused(&hub, camera, false).contains("too many"));
@@ -757,9 +765,15 @@ fn a_device_that_does_not_come_back_is_told() {
         hub.defend();
         let ip = Ipv4Addr::new(192, 168, 1, 57);
         let mac = CAMERA.to_string();
-        lock(&hub.state)
-            .defense
-            .isolate(0, ip, mac, "Camera".into(), Some(1), false);
+        lock(&hub.state).defense.isolate(
+            0,
+            ip,
+            mac,
+            "Camera".into(),
+            Some(1),
+            false,
+            String::new(),
+        );
         hub.defend();
         assert_eq!(
             hub.panel()["defense"]["isolated"]["192.168.1.57"]["phase"],
@@ -820,8 +834,8 @@ fn new_devices_are_told_when_asked() {
     hub.scan_step();
     assert_eq!(hub.panel()["network"]["scanning"], json!([1, 2]));
     let found = |last: u8| (Ipv4Addr::new(192, 168, 1, last), vec![80]);
-    hub.scan_end(vec![found(1)]);
-    hub.scan_end(vec![found(100)]);
+    hub.scan_end(vec![found(1)], true);
+    hub.scan_end(vec![found(100)], true);
     assert!(hub.next_queued().is_none(), "off by default");
     for order in ["tell_new", "nightly"] {
         let order = json!({"action": order, "on": true});
@@ -829,12 +843,12 @@ fn new_devices_are_told_when_asked() {
     }
     assert_eq!(hub.panel()["network"]["nightly"], true);
     std::thread::sleep(Duration::from_millis(1100));
-    hub.scan_end(vec![found(57), found(101)]);
+    hub.scan_end(vec![found(57), found(101)], true);
     let event = hub.next_queued().unwrap();
     assert_eq!(event.kind, Kind::NewDevice);
     assert_eq!(event.message, "Camera (192.168.1.57), 192.168.1.101");
     std::thread::sleep(Duration::from_millis(1100));
-    hub.scan_end((110..120).map(found).collect());
+    hub.scan_end((110..120).map(found).collect(), true);
     assert!(
         hub.next_queued()
             .unwrap()
@@ -880,28 +894,24 @@ fn attack(hub: &Hub, ip: &str, service: Service, kind: Kind) {
 fn devices_are_isolated_by_themselves_when_asked() {
     let hub = at_home();
     hub.online.store(true, Relaxed);
-    hub.command(br#"{"action":"ready","isolates":true}"#, true);
+    hub.command(READY, true);
     let isolated = |ip: &str| hub.panel()["defense"]["isolated"][ip].clone();
     let camera = "192.168.1.57";
 
     // Never without the user's choice, which only the panel can give.
     attack(&hub, camera, Service::Ftp, Kind::Malware);
     assert!(isolated(camera).is_null());
-    let order = json!({"action": "auto_isolate", "on": true});
-    assert!(
-        refused(
-            &hub,
-            json!({"action": "auto_isolate", "on": true, "level": "info"}),
-            false
-        )
-        .contains("level")
-    );
-    hub.command(order.to_string().as_bytes(), true);
-    assert!(hub.panel()["defense"]["auto"].is_null());
-    auto(&hub, &order.to_string());
-    assert_eq!(hub.panel()["defense"]["auto"], "critical");
+    let order = json!({"action": "auto_isolate", "on": true}).to_string();
+    hub.command(order.as_bytes(), true);
+    assert_eq!(hub.panel()["defense"]["auto"], false);
+    auto(&hub, &order);
+    assert_eq!(hub.panel()["defense"]["auto"], true);
 
-    // Below the level, forged address, protected or unknown device: nothing.
+    // A level that does not isolate, a forged address, a protected or unknown device: nothing.
+    auto(
+        &hub,
+        r#"{"action":"auto_lasts","level":"high","minutes":0}"#,
+    );
     attack(&hub, camera, Service::Telnet, Kind::LoginAttempt);
     attack(&hub, camera, Service::Snmp, Kind::Malware);
     attack(&hub, "192.168.1.1", Service::Telnet, Kind::Malware);
@@ -919,38 +929,75 @@ fn devices_are_isolated_by_themselves_when_asked() {
     assert_eq!(told.kind, Kind::Isolation);
     assert!(told.message.contains("Camera (192.168.1.57)"));
 
-    // High: one hour, unless the attack becomes critical.
-    auto(
-        &hub,
-        r#"{"action":"auto_isolate","on":true,"level":"high"}"#,
-    );
-    let other = "192.168.1.59";
-    attack(&hub, other, Service::Telnet, Kind::Connection);
-    assert!(isolated(other).is_null());
-    attack(&hub, other, Service::Telnet, Kind::LoginAttempt);
-    assert_eq!(isolated(other)["minutes"], 60);
-    attack(&hub, other, Service::Ftp, Kind::LoginAttempt);
-    assert_eq!(isolated(other)["minutes"], 60);
-    attack(&hub, other, Service::Telnet, Kind::Malware);
-    assert!(isolated(other)["until"].is_null());
-
     // The slightest contact, in the language of the user.
-    let hub = at_home();
-    hub.online.store(true, Relaxed);
-    hub.command(br#"{"action":"ready","isolates":true}"#, true);
-    let isolated = |ip: &str| hub.panel()["defense"]["isolated"][ip].clone();
     auto(&hub, r#"{"action":"language","language":"fr"}"#);
-    auto(&hub, r#"{"action":"auto_isolate","on":true,"level":"low"}"#);
     while hub.next_queued().is_some() {}
-    attack(&hub, camera, Service::Smb, Kind::Connection);
-    assert_eq!(isolated(camera)["minutes"], 60);
+    let other = "192.168.1.59";
+    attack(&hub, other, Service::Smb, Kind::Connection);
+    assert_eq!(isolated(other)["minutes"], 24 * 60);
     let told: Vec<_> = std::iter::from_fn(|| hub.next_queued()).collect();
     assert!(
         told.iter()
             .any(|event| event.message.contains("automatique"))
     );
     auto(&hub, r#"{"action":"auto_isolate","on":false}"#);
-    assert!(hub.panel()["defense"]["auto"].is_null());
+    assert_eq!(hub.panel()["defense"]["auto"], false);
+}
+
+#[test]
+fn each_level_isolates_for_its_own_time() {
+    let hub = at_home();
+    hub.online.store(true, Relaxed);
+    hub.command(READY, true);
+    let isolated = |ip: &str| hub.panel()["defense"]["isolated"][ip].clone();
+    let lasts = || hub.panel()["defense"]["lasts"].clone();
+    let set = |level: &str, minutes: Value| json!({"action": "auto_lasts", "level": level, "minutes": minutes});
+    assert_eq!(
+        lasts(),
+        json!({"low": 24 * 60, "high": 7 * 24 * 60, "critical": null})
+    );
+
+    // Only the panel can change it, for a level that isolates, and for a week at most.
+    hub.command(set("critical", json!(1)).to_string().as_bytes(), true);
+    assert!(lasts()["critical"].is_null());
+    assert!(refused(&hub, set("info", json!(60)), false).contains("level"));
+    auto(&hub, &set("low", json!(1)).to_string());
+    auto(&hub, &set("high", json!(360)).to_string());
+    auto(&hub, &set("critical", json!(999_999)).to_string());
+    assert_eq!(
+        lasts(),
+        json!({"low": 1, "high": 360, "critical": 7 * 24 * 60})
+    );
+
+    // A more serious alert makes it longer. The others change nothing.
+    auto(&hub, r#"{"action":"auto_isolate","on":true}"#);
+    let camera = "192.168.1.57";
+    for (kind, minutes) in [
+        (Kind::Connection, 1),
+        (Kind::LoginAttempt, 360),
+        (Kind::Connection, 360),
+        (Kind::Malware, 7 * 24 * 60),
+        (Kind::LoginAttempt, 7 * 24 * 60),
+    ] {
+        attack(&hub, camera, Service::Telnet, kind);
+        assert_eq!(isolated(camera)["minutes"], minutes);
+        let (since, until) = (&isolated(camera)["since"], &isolated(camera)["until"]);
+        let length = until.as_u64().unwrap() - since.as_u64().unwrap();
+        assert!((minutes * 60..minutes * 60 + 5).contains(&length));
+    }
+
+    // A level that does not isolate leaves what is already isolated as it is.
+    auto(&hub, &set("critical", json!(0)).to_string());
+    attack(&hub, camera, Service::Telnet, Kind::Malware);
+    assert_eq!(isolated(camera)["minutes"], 7 * 24 * 60);
+    auto(&hub, &set("critical", json!(60)).to_string());
+
+    // Until the user decides: nothing shortens it.
+    auto(&hub, &set("low", Value::Null).to_string());
+    let other = "192.168.1.59";
+    attack(&hub, other, Service::Telnet, Kind::Connection);
+    attack(&hub, other, Service::Telnet, Kind::Malware);
+    assert!(isolated(other)["until"].is_null());
 }
 
 #[test]
@@ -961,8 +1008,8 @@ fn a_choice_of_the_user_is_not_extended() {
     let mac = CAMERA.to_string();
     state
         .defense
-        .isolate(0, ip, mac, "Camera".into(), Some(5), false);
-    state.defense.hold(ip);
+        .isolate(0, ip, mac, "Camera".into(), Some(5), false, String::new());
+    state.defense.hold(0, ip, None);
     assert_eq!(state.defense.isolated[&ip].minutes, Some(5));
 }
 
@@ -1007,4 +1054,304 @@ fn notifications_are_kept_and_read() {
     auto(&hub, r#"{"action":"clear"}"#);
     assert_eq!(hub.notices(), json!([]));
     assert!(inbox()["read"].as_u64().is_some());
+}
+
+/// The newest action: what, by whom, which device, name, number, on or off.
+fn newest(hub: &Hub) -> Value {
+    let act = hub.acts()[0].clone();
+    json!([
+        act["what"],
+        act["by"],
+        act["ip"],
+        act["name"],
+        act["count"],
+        act["on"]
+    ])
+}
+
+#[test]
+fn what_is_done_is_kept() {
+    let hub = at_home();
+    hub.scan_end(vec![(Ipv4Addr::new(192, 168, 1, 57), vec![80])], false);
+    assert_eq!(
+        newest(&hub),
+        json!(["scan", "miellat", null, null, 1, null])
+    );
+    let (ip, other) = ("192.168.1.57", "192.168.1.58");
+    let same = json!({"action": "watch", "ip": other});
+    auto(&hub, &same.to_string());
+    for (order, expected) in [
+        (
+            json!({"action": "ignore", "ip": ip, "minutes": 60}),
+            json!(["ignored", "panel", ip, "Camera", 60, null]),
+        ),
+        (
+            json!({"action": "watch", "ip": ip}),
+            json!(["watched", "panel", ip, "Camera", null, null]),
+        ),
+        (
+            json!({"action": "known", "ip": "fd00::1"}),
+            json!(["ignored", "panel", "fd00::1", null, null, null]),
+        ),
+        (
+            json!({"action": "forget"}),
+            json!(["unignored", "panel", null, null, null, null]),
+        ),
+        (
+            json!({"action": "pause", "minutes": 60}),
+            json!(["paused", "panel", null, null, 60, null]),
+        ),
+        (
+            json!({"action": "resume"}),
+            json!(["resumed", "panel", null, null, null, null]),
+        ),
+        (
+            json!({"action": "decoy", "service": "ftp", "on": false}),
+            json!(["decoy", "panel", null, "ftp", null, false]),
+        ),
+        (
+            json!({"action": "all_decoys"}),
+            json!(["decoys", "panel", null, null, null, null]),
+        ),
+        (
+            json!({"action": "trap", "name": "Note"}),
+            json!(["trap", "panel", null, "Note", null, true]),
+        ),
+        (
+            json!({"action": "untrap", "name": "Note"}),
+            json!(["trap", "panel", null, "Note", null, false]),
+        ),
+        (
+            json!({"action": "nightly", "on": true}),
+            json!(["nightly", "panel", null, null, null, true]),
+        ),
+        (
+            json!({"action": "tell_new", "on": true}),
+            json!(["tell_new", "panel", null, null, null, true]),
+        ),
+        (
+            json!({"action": "no_phone", "on": true}),
+            json!(["no_phone", "panel", null, null, null, true]),
+        ),
+        (
+            json!({"action": "accept", "ip": ip, "port": 80, "on": true}),
+            json!(["accepted", "panel", ip, "Camera", 80, true]),
+        ),
+        (
+            json!({"action": "auto_isolate", "on": true}),
+            json!(["auto", "panel", null, null, null, true]),
+        ),
+        (
+            json!({"action": "auto_isolate", "on": false}),
+            json!(["auto", "panel", null, null, null, false]),
+        ),
+        (
+            json!({"action": "auto_lasts", "level": "high", "minutes": 1440}),
+            json!(["lasts", "panel", null, "high", 1440, null]),
+        ),
+        (
+            json!({"action": "auto_lasts", "level": "high"}),
+            json!(["lasts", "panel", null, "high", null, null]),
+        ),
+        (
+            json!({"action": "protect", "ip": ip, "on": true}),
+            json!(["protected", "panel", ip, "Camera", null, true]),
+        ),
+        (
+            json!({"action": "protect", "ip": ip, "on": false}),
+            json!(["protected", "panel", ip, "Camera", null, false]),
+        ),
+        (
+            json!({"action": "clear"}),
+            json!(["cleared", "panel", null, null, null, null]),
+        ),
+        (
+            json!({"action": "forget_network"}),
+            json!(["forgotten", "panel", null, null, null, null]),
+        ),
+    ] {
+        auto(&hub, &order.to_string());
+        assert_eq!(newest(&hub), expected);
+    }
+    // Nothing was lost when the alerts were cleared, and nothing is said that changed nothing.
+    let acted = || hub.panel()["inbox"]["acted"].clone();
+    assert_eq!(hub.acts().as_array().unwrap().len(), 23);
+    assert_eq!(acted(), 23);
+    for order in [
+        json!({"action": "forget"}),
+        json!({"action": "watch", "ip": other}),
+        json!({"action": "resume"}),
+        json!({"action": "all_decoys"}),
+        json!({"action": "decoy", "service": "ftp", "on": true}),
+        json!({"action": "nightly", "on": true}),
+        json!({"action": "auto_isolate", "on": false}),
+        json!({"action": "auto_lasts", "level": "critical"}),
+        json!({"action": "language", "language": "fr"}),
+    ] {
+        auto(&hub, &order.to_string());
+    }
+    assert_eq!(acted(), 23);
+}
+
+#[test]
+fn who_did_it_is_told() {
+    let hub = at_home();
+    hub.online.store(true, Relaxed);
+    hub.command(READY, true);
+    let ip = "192.168.1.57";
+    let isolated = |on: bool| {
+        json!({"action": "isolated", "id": "automation.cut", "ip": ip, "on": on}).to_string()
+    };
+    auto(
+        &hub,
+        &json!({"action": "isolate", "ip": ip, "mac": CAMERA, "minutes": 60}).to_string(),
+    );
+    assert_eq!(hub.acts(), json!([]), "not before it is done");
+    hub.command(isolated(true).as_bytes(), true);
+    assert_eq!(
+        newest(&hub),
+        json!(["isolated", "panel", ip, "Camera", 60, null])
+    );
+    let restore = json!({"action": "restore", "ip": ip}).to_string();
+    hub.command(restore.as_bytes(), true);
+    hub.command(isolated(false).as_bytes(), true);
+    assert_eq!(
+        newest(&hub),
+        json!(["restored", "home", ip, "Camera", null, null])
+    );
+
+    // Decided by Miellat, and never confirmed.
+    lock(&hub.state).defense.isolate(
+        unix_now(),
+        Ipv4Addr::new(192, 168, 1, 57),
+        CAMERA.into(),
+        "Camera".into(),
+        None,
+        true,
+        String::new(),
+    );
+    (0..10).for_each(|_| hub.defend());
+    assert_eq!(
+        newest(&hub),
+        json!(["failed", "miellat", ip, "Camera", null, null])
+    );
+
+    hub.command(br#"{"action":"scan"}"#, true);
+    hub.scan_end(vec![], true);
+    assert_eq!(newest(&hub), json!(["scan", "home", null, null, 0, null]));
+
+    for _ in 0..150 {
+        auto(&hub, r#"{"action":"pause","minutes":5}"#);
+        auto(&hub, r#"{"action":"resume"}"#);
+    }
+    assert_eq!(hub.acts().as_array().unwrap().len(), 200);
+}
+
+/// Every message sent to the phone.
+fn messages(hub: &Hub) -> Vec<String> {
+    std::iter::from_fn(|| hub.next_queued())
+        .map(|event| event.message)
+        .collect()
+}
+
+#[test]
+fn a_device_that_no_automation_can_isolate_is_told() {
+    for (language, words) in [("fr", "n'a pas été isolé"), ("en", "was not isolated")] {
+        let hub = at_home();
+        auto(
+            &hub,
+            &json!({"action": "language", "language": language}).to_string(),
+        );
+        hub.online.store(true, Relaxed);
+        // A plug for another device.
+        hub.command(
+            br#"{"action":"ready","id":"automation.cut","kind":"plug","macs":["02:00:5E:10:00:99"]}"#,
+            true,
+        );
+        let camera =
+            json!({"action": "isolate", "ip": "192.168.1.57", "mac": CAMERA, "minutes": 60});
+        assert!(refused(&hub, camera, false).contains("this device"));
+        auto(&hub, r#"{"action":"auto_isolate","on":true}"#);
+        messages(&hub);
+        // Neither the router nor an unknown device could have been.
+        for ip in ["192.168.1.1", "192.168.1.58"] {
+            attack(&hub, ip, Service::Telnet, Kind::Malware);
+        }
+        assert!(!messages(&hub).iter().any(|text| text.contains(words)));
+        attack(&hub, "192.168.1.57", Service::Telnet, Kind::Malware);
+        attack(&hub, "192.168.1.57", Service::Ftp, Kind::Malware);
+        let told = messages(&hub);
+        let told: Vec<_> = told.iter().filter(|text| text.contains(words)).collect();
+        assert_eq!(told.len(), 1, "{told:?}");
+        assert!(told[0].contains("Camera (192.168.1.57)"));
+    }
+}
+
+#[test]
+fn an_automatic_isolation_without_an_answer_is_told() {
+    for (language, words) in [("fr", "peut-être pas isolé"), ("en", "may not be isolated")] {
+        let hub = at_home();
+        auto(
+            &hub,
+            &json!({"action": "language", "language": language}).to_string(),
+        );
+        hub.online.store(true, Relaxed);
+        hub.command(READY, true);
+        auto(&hub, r#"{"action":"auto_isolate","on":true}"#);
+        attack(&hub, "192.168.1.57", Service::Telnet, Kind::Malware);
+        messages(&hub);
+        (0..10).for_each(|_| hub.defend());
+        let told = messages(&hub);
+        assert!(told.len() == 1 && told[0].contains(words), "{told:?}");
+        // Asked from the panel, where it is shown: no message.
+        hub.command(
+            br#"{"action":"isolate","ip":"192.168.1.59","mac":"02:00:5E:10:00:59"}"#,
+            false,
+        );
+        (0..10).for_each(|_| hub.defend());
+        let phase = hub.panel()["defense"]["isolated"]["192.168.1.59"]["phase"].clone();
+        assert_eq!((phase, messages(&hub).len()), (json!("failed"), 0));
+    }
+}
+
+#[test]
+fn an_automation_is_tried_by_the_user() {
+    let hub = at_home();
+    hub.online.store(true, Relaxed);
+    hub.command(READY, true);
+    hub.command(
+        br#"{"action":"ready","id":"automation.wifi","kind":"wifi","macs":null,"shared":true}"#,
+        true,
+    );
+    let tried = json!({"action": "tried", "way": "automation.wifi"});
+    hub.command(tried.to_string().as_bytes(), true);
+    assert!(hub.panel()["defense"]["ways"]["automation.wifi"]["tested"].is_null());
+    hub.command(tried.to_string().as_bytes(), false);
+    let panel = hub.panel();
+    assert!(panel["defense"]["ways"]["automation.wifi"]["tested"].is_u64());
+    assert!(panel["defense"]["ways"]["automation.cut"]["tested"].is_null());
+    let gone = json!({"action": "tried", "way": "automation.gone"});
+    assert!(refused(&hub, gone, false).contains("unknown"));
+    let forged = json!({"action": "ready", "id": "x", "kind": "plug", "macs": null});
+    assert!(refused(&hub, forged, true).contains("not an automation"));
+
+    // Chosen for the trial, although the router comes first.
+    let order = json!({"action": "isolate", "ip": "192.168.1.57", "mac": CAMERA,
+        "minutes": 5, "way": "automation.wifi"});
+    hub.command(order.to_string().as_bytes(), false);
+    let way = |hub: &Hub| hub.panel()["defense"]["isolated"]["192.168.1.57"]["way"].clone();
+    assert_eq!(way(&hub), "automation.wifi");
+    // Another automation cannot answer for it.
+    hub.command(
+        br#"{"action":"isolated","id":"automation.cut","ip":"192.168.1.57","on":true}"#,
+        true,
+    );
+    assert_eq!(
+        hub.panel()["defense"]["isolated"]["192.168.1.57"]["phase"],
+        "asked"
+    );
+    // The panel asks who is there.
+    hub.command(br#"{"action":"check"}"#, false);
+    hub.command(br#"{"action":"check"}"#, true);
+    assert_eq!(hub.panel()["defense"]["ready"], true);
 }

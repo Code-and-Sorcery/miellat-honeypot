@@ -2,6 +2,58 @@
 
 **English** · [Français](https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/miellat/CHANGELOG.fr.md)
 
+## 0.11.0
+
+- **Activity**: the bell has a second tab with the last 200 actions, day by day: devices isolated, restored or ignored,
+  scans, pauses, decoys, traps and settings. Each line tells whether it comes from the panel, from Home Assistant or
+  from Miellat.
+- **How to isolate a device**: a guide helps you choose a means, set it up and try it. Five blueprints are offered:
+  TP-Link, UniFi or Netgear router, smart plug, and Wi-Fi or script. You can use several of them.
+  **If you had filled in the actions to isolate** in the Miellat automation, they are no longer used: follow the
+  guide, in the settings, then import the Miellat blueprint again.
+- *Isolate automatically* can be turned on before a means is set up: a badge says that it will have no effect.
+- The phone is told when automatic isolation could not cut a device off.
+- **Automatic isolation**: each severity has its own time, from 1 h to 7 days, until you decide, or none. A more
+  serious alert can make an isolation longer, never shorter. **If you had turned it on, turn it on again in the
+  settings**: more alerts isolate now.
+- In the settings, the *Saved data* card brings together *Clear alerts* and *Forget the devices*.
+- On a computer, the name of the app stays in sight at the top of the panel and the tabs are centred.
+- On a phone, the name of the app and the bell stay at the top of the screen.
+- In a window of medium width, the menu stays at the top, as icons, with the name of the open page.
+  The menu goes from one layout to the other with an animation.
+- When the app cannot be reached, a sign at the top, to the left of the bell, says so. A press on it gives the possible
+  causes and the date of the last answer. The usual banners stay in place.
+- The buttons are filled, and no longer look like the icons. A button that cannot be used is grey
+  and no longer reacts to the pointer.
+- On the page of a device, the *IP* and *MAC* addresses each have their own label. On a phone, the risk
+  score is across from *Back*.
+- The bubble of a blocked button goes away with the mouse, even after a click.
+- *Pause*, *Resume*, *Test* and the state of the alerts change with an animation.
+- In the bell, the notifications marked as read fade, and the button that marks them confirms with a check.
+- A button that asks to *Confirm* changes its word with an animation and no longer moves under the pointer.
+- When all is quiet, the banner says that the decoys answer and are intact.
+- The MITRE ATT&CK code of an alert stands out from the advice above it.
+- On a very narrow screen, the banners take turns every 5 seconds, with dots on the right.
+  Sliding up or down changes the banner too. On a computer, only a click does it now.
+- Pressing a tab or *View device* several times no longer plays the animation again.
+
+## 0.10.1
+
+- On the home tab, the icon of the alerts is green when there has been none for 7 days.
+- On the page of a device, the *History* section is now called *Alerts*.
+- *By device* and *By date*: a press anywhere on the button switches from one to the other, with an animation.
+- **Two banners on every page**: the state of the network, and the scan with the devices to deal with. A green check
+  tells the end of a scan.
+- The banners open and fold smoothly: title, text and button slide to their place.
+- The banner of the first scan is as high as the others.
+- The outage message now says *The app cannot be reached right now*, with the possible causes.
+- During an outage, a bubble tells why a button is greyed, on hover, with the keyboard or by touch.
+- Settings: a clearer *Alerts* card, with the state of the notifications and buttons to export.
+- Settings: each card keeps its own height, instead of stretching. The *Latest actions* card is gone.
+- Settings: the icon of an option in *Scan and isolation* is green when the option is on.
+- Settings: the *Never isolated* line is gone. Your router, Home Assistant and your phones are still protected.
+- The lines of the lists go to the edge, under the scrollbar.
+
 ## 0.10.0
 
 - **Alerts and devices together** in a single tab, to read *by device* or *by date*. The CSV and JSON exports are in

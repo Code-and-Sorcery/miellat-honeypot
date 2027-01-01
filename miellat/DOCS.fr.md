@@ -17,8 +17,8 @@ Le panneau a quatre onglets : l'accueil, qui dit si tout est calme ou ce qui se 
 alertes, les pièges et les réglages. Ouvrez-le et suivez le guide : importer l'automatisation, choisir votre téléphone,
 envoyer un test. Il disparaît quand tout fonctionne. Aucun ID à inventer, aucun nom technique à taper.
 
-Si vous ne voulez pas de notifications, **Ne plus proposer de recevoir les notifications sur votre
-téléphone**, dans l'onglet **Réglages**, masque ce guide. Ce n'est pas recommandé : vous ne verriez une attaque qu'en ouvrant le panneau.
+Si vous ne voulez pas de notifications, **Masquer l'aide aux notifications**, dans l'onglet **Réglages**, masque ce
+guide. Ce n'est pas recommandé : vous ne verriez une attaque qu'en ouvrant le panneau.
 
 Cette unique automatisation prévient aussi quand le honeypot s'arrête (un honeypot en panne ressemble
 à un réseau sain) et ajoute deux boutons aux notifications : *Ignorer 1 h* et *Toujours ignorer*. Une
@@ -64,7 +64,12 @@ bleu, et la cloche en affiche le nombre. Appuyez sur une ligne pour ouvrir ce qu
 
 *En attente de Home Assistant* signale un envoi resté sans réponse depuis deux minutes ; l'app réessaie seule. Miellat
 sait ce que Home Assistant a reçu, pas ce que le téléphone a affiché : une alerte sous la gravité choisie dans
-l'automatisation est aussi dans la liste. **Effacer les alertes** vide la liste.
+l'automatisation est aussi dans la liste. Dans **Réglages**, *Données enregistrées*,
+**Effacer les alertes** vide la liste.
+
+L'onglet **Activité** de la cloche garde les 200 dernières actions : appareils isolés, rétablis ou ignorés, scans,
+pauses, leurres, pièges et réglages. Chaque ligne dit si l'action vient du panneau, de Home Assistant ou de Miellat,
+mais pas de quelle personne. Rien n'est envoyé au téléphone, et **Effacer les alertes** ne vide pas cette liste.
 
 ## Leurres
 
@@ -162,7 +167,7 @@ réaction, les lampes peuvent rester rouges.
 L'onglet **Appareils** se lit de deux façons, à choisir en haut de la liste :
 
 - **Par appareil** : une fiche pour chacun, avec les boutons pour l'isoler ou l'ignorer. Le **Résumé** dit l'essentiel,
-  l'**Historique** montre chaque incident avec ses étapes et que faire, et **Services** ce qui est ouvert. Les appareils
+  **Alertes** montre chaque incident avec ses étapes et que faire, et **Services** ce qui est ouvert. Les appareils
   à traiter viennent en premier ; les filtres montrent aussi ceux qui sont isolés ou ignorés.
 - **Par date** : toutes les alertes, de la plus récente à la plus ancienne, avec un filtre par gravité. Choisissez-en
   une : la fiche de l'appareil s'ouvre sur cet incident. Pratique quand plusieurs appareils sont en cause.
@@ -187,33 +192,43 @@ scan chaque nuit, vers 3 h, et une notification pour les nouveaux appareils.
 
 Pour connaître votre réseau et le nom des appareils, l'app a besoin que vous ouvriez le panneau : lui seul lit ces
 informations dans Home Assistant et les transmet à l'app (nom, adresse IP, adresse MAC). Elles restent sur votre
-machine et ne figurent pas dans les exports. **Oublier ces appareils** les efface ; le panneau les transmet à
+machine et ne figurent pas dans les exports. Dans **Réglages**,
+*Données enregistrées*, **Oublier les appareils** les efface ; le panneau les transmet à
 nouveau à la visite suivante.
 
 Un téléphone qui change d'adresse MAC peut réapparaître comme nouvel appareil.
 
 ## Isoler un appareil
 
-**Miellat demande, votre maison agit.** L'app ne peut rien couper elle-même : dans l'automatisation **Miellat**,
-ouvrez **Isoler un appareil** et remplissez deux listes d'actions, une pour isoler et une pour rétablir. Si votre
-automatisation date d'avant la version 0.9, réimportez d'abord le blueprint. Il faut MQTT.
+**Miellat demande, votre maison agit.** L'app ne peut rien couper elle-même : une automatisation de Home Assistant le
+fait. Il faut MQTT. Dans **Réglages**, *Moyen d'isolement*, un guide vous aide à choisir un moyen, à importer son
+blueprint, puis à l'essayer.
 
-| Moyen | Effet |
-|---|---|
-| Blocage par le routeur | Coupe un seul appareil. Dépend de l'intégration de votre routeur |
-| Prise connectée | Éteint un appareil, même en Ethernet. Convient à un appareil précis |
-| Couper un Wi-Fi | Coupe tous les appareils de ce Wi-Fi |
+| Moyen | Ce qui est coupé | Ce qu'il faut |
+|---|---|---|
+| Routeur **TP-Link** | L'appareil seul | L'intégration [TP-Link Router](https://github.com/AlexandrErohin/home-assistant-tplink-router) (HACS). Sur le routeur, le contrôle d'accès activé, **en mode liste noire** : en liste blanche, il couperait les appareils absents de la liste |
+| Routeur **UniFi** | L'appareil seul | L'intégration UniFi Network, et Home Assistant 2027.1 ou plus récent. Ajoutez les appareils à isoler aux clients dont l'accès au réseau est contrôlé, dans ses options |
+| Routeur **Netgear** | L'appareil seul | L'intégration NETGEAR. Sur le routeur, le contrôle d'accès activé. Dans Home Assistant, l'interrupteur de chaque appareil à isoler, désactivé au départ |
+| **Prise connectée** | L'appareil branché dessus | Une automatisation par appareil, avec son adresse MAC. Jamais la prise de votre box ni celle de Home Assistant |
+| **Wi-Fi** | Tous les appareils de ce Wi-Fi | L'interrupteur de ce Wi-Fi dans Home Assistant. Jamais celui dont Home Assistant se sert |
+| **Vos scripts** | Ce que fait votre script | Un script pour isoler, un autre pour rétablir. Ils reçoivent `ip`, `mac`, `name` et `minutes` |
 
-Les variables `ip`, `mac`, `name` et `minutes` sont utilisables. Exemple avec l'intégration TP-Link Router, à
-adapter et à essayer d'abord sur un appareil sans importance :
+L'essai coupe un appareil sans importance, 5 minutes au plus, et vous demande si cela a marché. Les blueprints UniFi et
+Netgear suivent le code de leur intégration, mais n'ont pas été essayés sur de vrais routeurs : faites cet essai.
 
-```yaml
-- action: tplink_router.block_device
-  data:
-    device: IDENTIFIANT_DE_VOTRE_ROUTEUR
-    mac: "{{ mac }}"
-    name: "{{ name }}"
-```
+**Plusieurs moyens ensemble** : Miellat prend le plus précis pour chaque appareil, dans cet ordre : prise, routeur,
+script, Wi-Fi. Si aucun ne convient à un appareil, sa fiche le dit, et le téléphone est prévenu quand l'isolement
+automatique n'a rien pu faire.
+
+**Avec un Wi-Fi**, les appareils isolés reviennent ensemble : à la fin du dernier isolement, ou dès que vous en
+rétablissez un.
+
+**Avec un script**, une action qui échoue est bien signalée. Mais Home Assistant ne dit pas à Miellat qu'un script
+s'est arrêté par `stop`, même avec `error: true` : il le croirait réussi.
+
+Si une automatisation est supprimée ou désactivée, Miellat l'oublie à la prochaine ouverture des réglages d'isolement ou
+de l'onglet **Appareils**. Les réglages d'isolement de l'ancienne automatisation **Miellat** ne servent plus : réimportez son
+blueprint pour les retirer.
 
 Le bouton **Isoler** se trouve sur la fiche d'un appareil.
 Le filtre *Isolés* propose aussi **Isoler un appareil**, choisi par son nom ou son adresse. Pendant une
@@ -224,17 +239,25 @@ prévenu quand un appareil n'a pas pu être rétabli.
 
 ### Isoler automatiquement
 
-Dans **Réglages**, *Scan et isolement*, **Isoler automatiquement** coupe un appareil sans vous demander, dès qu'une
-alerte atteint le niveau choisi. L'option est désactivée au départ, et demande d'avoir réglé un moyen d'isolement.
+Dans **Réglages**, *Scan et isolement*, **Isoler automatiquement** coupe un appareil sans vous demander, dès qu'il
+déclenche une alerte. L'option est désactivée au départ. Tant qu'aucun moyen
+d'isolement n'est défini, une pastille rappelle qu'elle ne peut rien couper.
 
-| Niveau | Ce qui isole | Durée |
+Chaque gravité a sa propre durée : *Non*, 1 h, 6 h, 24 h, 7 jours, ou ∞ (jusqu'à nouvel ordre).
+
+| Gravité | Exemples | Durée au départ |
 | --- | --- | --- |
-| **Critique** | Seulement les alertes critiques | Jusqu'à votre décision |
-| **Élevée** | Les alertes élevées et critiques | 1 h pour une alerte élevée |
-| **Faible** | Le moindre contact avec un leurre, même par erreur | 1 h pour une alerte faible ou élevée |
+| **Critique** | Intrusion dans un leurre, installation d'un virus | Jusqu'à nouvel ordre |
+| **Élevée** | Mots de passe essayés, page piège demandée | 7 jours |
+| **Faible** | Le moindre contact avec un leurre, même par erreur | 24 h |
 
-Une alerte critique isole toujours jusqu'à votre décision, même si l'appareil était déjà isolé pour 1 h. Le téléphone
-est prévenu à chaque fois. Pour qu'un appareil ne soit plus coupé, choisissez **Ne jamais isoler** sur sa fiche.
+Pour ne pas couper un appareil au moindre contact, choisissez *Non* pour **Faible**.
+
+Si une alerte plus grave arrive pendant un isolement automatique, la durée la plus longue l'emporte : elle ne
+raccourcit jamais. Un changement de réglage vaut pour les prochains isolements. Avec une durée limitée, un appareil
+infecté retrouve le réseau à la fin : pour une alerte critique, préférez ∞.
+
+Le téléphone est prévenu à chaque fois. Pour qu'un appareil ne soit plus coupé, choisissez **Ne jamais isoler** sur sa fiche.
 
 Les leurres SNMP, TFTP et NTP n'isolent jamais seuls : l'adresse qui les contacte se falsifie, et quelqu'un
 pourrait ainsi faire couper un appareil innocent. Miellat utilise l'adresse MAC connue à la dernière ouverture du
@@ -252,7 +275,7 @@ que couper le mauvais appareil.
 
 Si vous arrêtez ou désinstallez l'app, un appareil isolé le reste : rétablissez-le avant.
 
-Dans l'onglet **Appareils**, le filtre **Isolés** montre les appareils coupés, et l'onglet **Réglages** les dernières actions.
+Dans l'onglet **Appareils**, le filtre **Isolés** montre les appareils coupés.
 
 ## Automatiser
 

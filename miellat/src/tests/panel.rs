@@ -65,6 +65,21 @@ async fn pages() {
     let (_, body) = ask(address, "GET /notices HTTP/1.1\r\n\r\n").await;
     let notices: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(notices[0]["event_type"], "test");
+    ask(
+        address,
+        &post(
+            "/command",
+            "X-Miellat: 1\r\n",
+            r#"{"action":"pause","minutes":5}"#,
+        ),
+    )
+    .await;
+    let (_, body) = ask(address, "GET /acts HTTP/1.1\r\n\r\n").await;
+    let acts: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(
+        (&acts[0]["what"], &acts[0]["by"]),
+        (&"paused".into(), &"panel".into())
+    );
     let host = r#"{"action":"hosts","hosts":[{"ip":"10.0.0.7","name":"NAS"}]}"#;
     ask(address, &post("/command", "X-Miellat: 1\r\n", host)).await;
     let request = "GET /network HTTP/1.1\r\nX-Forwarded-For: 10.0.0.7, 172.30.32.1, ?\r\n\r\n";

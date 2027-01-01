@@ -1,0 +1,69 @@
+blueprint:
+  name: Miellat - Isoler par une prise connectée
+  description: >-
+    Éteint la prise d'un appareil quand Miellat demande de l'isoler. Créez une automatisation par
+    appareil. Ne choisissez ni la prise de votre box, ni celle de Home Assistant. Nécessite MQTT.
+  domain: automation
+  author: Code and Sorcery
+  source_url: https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/blueprints/automation/miellat/isolement_prise.yaml
+  homeassistant:
+    min_version: "2025.10.0"
+  input:
+    device_mac:
+      name: Adresse MAC de l'appareil
+      description: Elle se trouve sur la fiche de l'appareil, dans Miellat.
+      selector:
+        text:
+    plug:
+      name: Prise de cet appareil
+      selector:
+        entity:
+          filter:
+            - domain: switch
+
+# Dans l'ordre des demandes : rétablir ne doit jamais passer avant isoler.
+mode: queued
+max: 100
+
+triggers:
+  - trigger: mqtt
+    topic: miellat/isolate
+
+variables:
+  order: "{{ trigger.payload_json | default({}, true) }}"
+  # Le nom sous lequel l'app connaît cette automatisation.
+  way: "{{ this.entity_id }}"
+  mac: "{{ order.mac | default('', true) }}"
+  device_mac: !input device_mac
+  plug: !input plug
+
+conditions:
+  - condition: template
+    value_template: "{{ order.action == 'check' or order.action in ['isolate', 'restore'] and order.way == way }}"
+
+actions:
+  - choose:
+      # L'app demande qui sait isoler, et quels appareils. macs vide : n'importe lequel.
+      - conditions: "{{ order.action == 'check' }}"
+        sequence:
+          - action: mqtt.publish
+            data:
+              topic: miellat/command
+              qos: 1
+              payload: >-
+                {{ {'action': 'ready', 'id': way, 'kind': 'plug', 'shared': false,
+                    'macs': [device_mac]} | to_json }}
+    default:
+      # Une action qui échoue arrête tout : l'app n'a pas de réponse, et le dit.
+      - action: "{{ 'switch.turn_on' if order.action == 'restore' else 'switch.turn_off' }}"
+        target:
+          entity_id: "{{ plug }}"
+      # Confirmé seulement quand l'interrupteur a vraiment changé.
+      - wait_template: "{{ is_state(plug, 'on' if order.action == 'restore' else 'off') }}"
+        timeout: "00:01:00"
+        continue_on_timeout: false
+      - action: mqtt.publish
+        data:
+          topic: miellat/command
+          qos: 1
+          payload: "{{ {'action': 'isolated', 'id': way, 'ip': order.ip, 'on': order.action == 'isolate'} | to_json }}"

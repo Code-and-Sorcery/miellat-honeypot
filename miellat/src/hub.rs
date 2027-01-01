@@ -2,12 +2,12 @@
 
 use crate::clues::Tool;
 use crate::config::{Network, Options};
-use crate::defense::{MAX_ISOLATED, Order};
+use crate::defense::{MAX_ISOLATED, Means, Order};
 use crate::event::{
     Event, Incident, Kind, Lang, Service, Severity, iso8601, printable, sanitize, text, unix_now,
 };
 use crate::network::{self, Host, Place};
-use crate::state::{Session, State, Trap};
+use crate::state::{Act, By, Session, State, Trap};
 use crate::tracker::Tracker;
 use rumqttc::{AsyncClient, QoS};
 use serde::Deserialize;
@@ -40,7 +40,7 @@ pub const TOPIC_EVENT: &str = "miellat/event";
 pub const TOPIC_NOTIFY: &str = "miellat/notify";
 /// Answers to the commands received over MQTT.
 pub const TOPIC_RESULT: &str = "miellat/result";
-/// Read by the automation, which isolates devices and answers.
+/// Read by the automations that isolate devices, which answer.
 pub const TOPIC_ISOLATE: &str = "miellat/isolate";
 /// Version of the messages, raised when a change breaks automations.
 const API: u8 = 1;
@@ -149,14 +149,21 @@ enum Command {
         ip: Ipv4Addr,
         mac: String,
         minutes: Option<u64>,
+        /// The automation to try. Otherwise the one that suits the device best.
+        way: Option<String>,
     },
     Restore {
         ip: Ipv4Addr,
     },
-    /// Isolates by itself the devices behind an alert of this level or above.
+    /// Isolates by itself the devices behind an alert.
     AutoIsolate {
         on: bool,
-        level: Option<Severity>,
+    },
+    /// How long for an alert of this level. Without minutes: until the user decides.
+    /// Zero: never.
+    AutoLasts {
+        level: Severity,
+        minutes: Option<u64>,
     },
     /// Never isolate this device.
     Protect {
@@ -171,15 +178,24 @@ enum Command {
     Read {
         key: Option<String>,
     },
-    /// Asks the automation whether it can isolate devices.
+    /// Asks the automations which devices they can isolate.
     Check,
-    /// Answers of the automation.
+    /// Answers of an automation, with its entity. Without a list: any device.
     Ready {
-        isolates: bool,
+        id: String,
+        kind: Means,
+        macs: Option<Vec<String>>,
+        #[serde(default)]
+        shared: bool,
     },
     Isolated {
+        id: String,
         ip: Ipv4Addr,
         on: bool,
+    },
+    /// The user has seen this automation work.
+    Tried {
+        way: String,
     },
 }
 
@@ -194,15 +210,14 @@ impl Command {
                 | Command::ForgetNetwork
                 | Command::Isolate { .. }
                 | Command::AutoIsolate { .. }
+                | Command::AutoLasts { .. }
                 | Command::Protect { .. }
+                | Command::Tried { .. }
                 | Command::NoPhone { .. }
                 | Command::Read { .. }
         )
     }
 }
-
-/// Automatic isolation for an alert that is not critical.
-const AUTO_MINUTES: u64 = 60;
 
 /// Without a new alert for this long, the next one starts another incident.
 const INCIDENT: Duration = Duration::from_secs(30 * 60);
@@ -252,6 +267,8 @@ pub struct Hub {
     waiting: Mutex<VecDeque<Waiting>>,
     last_id: AtomicU64,
     pub scan_asked: Notify,
+    /// Who has asked for the scan.
+    scan_by: Mutex<By>,
     /// Addresses looked at, and to look at. Zero when no scan is running.
     scan_done: AtomicUsize,
     scan_total: AtomicUsize,
@@ -337,6 +354,7 @@ impl Hub {
             waiting: Mutex::default(),
             last_id: AtomicU64::new(0),
             scan_asked: Notify::new(),
+            scan_by: Mutex::default(),
             scan_done: AtomicUsize::new(0),
             scan_total: AtomicUsize::new(0),
             viewers: Mutex::default(),
@@ -537,21 +555,20 @@ impl Hub {
 
     /// Isolates a device by itself, when the user has asked for it.
     fn react(&self, ip: IpAddr, service: Service, severity: Severity) {
-        let from = lock(&self.state).defense.auto;
+        let (on, minutes) = {
+            let defense = &mut lock(&self.state).defense;
+            (defense.auto, *defense.lasts.of(severity))
+        };
         // The sender of a UDP packet can be forged: anyone could have a device cut off.
-        if from.is_none_or(|from| severity < from) || service.is_udp() {
+        if !on || severity < Severity::Low || minutes == Some(0) || service.is_udp() {
             return;
         }
         let Ok(ip) = network::v4(ip) else {
             return;
         };
-        let critical = severity == Severity::Critical;
-        let minutes = (!critical).then_some(AUTO_MINUTES);
-        let Ok(name) = self.isolate(ip, None, minutes) else {
-            if critical {
-                lock(&self.state).defense.hold(ip);
-            }
-            return;
+        let Ok(name) = self.isolate(ip, None, minutes, None) else {
+            lock(&self.state).defense.hold(unix_now(), ip, minutes);
+            return self.missed(ip);
         };
         self.save();
         self.tell(
@@ -564,6 +581,32 @@ impl Hub {
         );
     }
 
+    /// The user counts on automatic isolation: they must know when no automation suits a device.
+    fn missed(&self, ip: Ipv4Addr) {
+        let mut state = lock(&self.state);
+        let Some(mac) = state.network.mac(ip) else {
+            return;
+        };
+        if state.defense.way(mac, None).is_some()
+            || state.defense.isolated.contains_key(&ip)
+            || self.guard(&state, ip).is_some()
+            || !state.defense.miss(unix_now(), ip)
+        {
+            return;
+        }
+        let name = state.network.name(ip).and_then(sanitize);
+        let name = name.map_or(ip.to_string(), |name| format!("{name} ({ip})"));
+        drop(state);
+        self.tell(
+            Kind::Isolation,
+            if self.lang() == Lang::Fr {
+                format!("{name} n'a pas été isolé : aucun de vos moyens ne peut le couper.")
+            } else {
+                format!("{name} was not isolated: none of your means can cut it off.")
+            },
+        );
+    }
+
     /// Asks for a device to be cut off. The MAC address is the one the user has confirmed;
     /// without it, Miellat decides by itself. Gives back the name of the device.
     fn isolate(
@@ -571,13 +614,14 @@ impl Hub {
         ip: Ipv4Addr,
         confirmed: Option<&str>,
         minutes: Option<u64>,
+        wanted: Option<&str>,
     ) -> Result<String, String> {
         if !self.online.load(Relaxed) {
             return Err("isolating a device needs MQTT".into());
         }
         let mut state = lock(&self.state);
-        if !state.defense.ready {
-            return Err("the automation does not know how to isolate".into());
+        if !state.defense.ready() {
+            return Err("no automation can isolate".into());
         }
         if self.guard(&state, ip).is_some() {
             return Err("this device is protected".into());
@@ -594,12 +638,14 @@ impl Hub {
         if state.defense.isolated.contains_key(&ip) {
             return Err("this device is already isolated".into());
         }
+        let way = state.defense.way(&mac, wanted);
+        let way = way.ok_or("no automation can isolate this device")?;
         let name = state.network.name(ip).map(String::from);
         let name = name.unwrap_or_else(|| ip.to_string());
         let auto = confirmed.is_none();
         state
             .defense
-            .isolate(unix_now(), ip, mac, name.clone(), minutes, auto);
+            .isolate(unix_now(), ip, mac, name.clone(), minutes, auto, way);
         drop(state);
         println!("asked Home Assistant to isolate {ip}");
         self.order(&Order { ip, isolate: true });
@@ -826,6 +872,11 @@ impl Hub {
         json!(lock(&self.state).notices)
     }
 
+    /// What was done, by the user or by the app.
+    pub fn acts(&self) -> Value {
+        json!(lock(&self.state).acts)
+    }
+
     pub fn alerts(&self) -> Value {
         lock(&self.state).alerts()
     }
@@ -856,10 +907,17 @@ impl Hub {
         self.scan_done.fetch_add(1, Relaxed);
     }
 
-    pub fn scan_end(&self, results: Vec<(Ipv4Addr, Vec<u16>)>) {
+    /// Each night, nobody has asked for it.
+    pub fn scan_end(&self, results: Vec<(Ipv4Addr, Vec<u16>)>, asked: bool) {
         self.scan_total.store(0, Relaxed);
         println!("{} devices answered the scan", results.len());
+        let by = *lock(&self.scan_by);
+        let scan = Act {
+            count: Some(results.len() as u64),
+            ..Act::new("scan", if asked { by } else { By::Miellat })
+        };
         let mut state = lock(&self.state);
+        state.act(unix_now(), scan);
         let new = state.network.record(unix_now(), results);
         let name = |ip: &Ipv4Addr| match state.network.name(*ip) {
             Some(name) => format!("{} ({ip})", sanitize(name).unwrap_or_default()),
@@ -924,14 +982,15 @@ impl Hub {
         self.send(Event::new(kind, None, None, None, text, 0, self.lang()));
     }
 
-    /// Hands a request to the automation, which alone can cut a device off.
+    /// Hands a request to the automation in charge, which alone can cut a device off.
     fn order(&self, order: &Order) {
-        let state = lock(&self.state);
-        let Some(isolation) = state.defense.isolated.get(&order.ip) else {
+        let mut state = lock(&self.state);
+        let Some(isolation) = state.defense.charge(order.ip) else {
             return;
         };
         self.publish_order(json!({
             "action": if order.isolate { "isolate" } else { "restore" },
+            "way": isolation.way,
             "ip": order.ip,
             "mac": isolation.mac,
             "name": sanitize(&isolation.name),
@@ -954,15 +1013,30 @@ impl Hub {
         if !self.online.load(Relaxed) || lock(&self.state).defense.isolated.is_empty() {
             return;
         }
-        let (orders, stuck) = lock(&self.state).defense.tick(unix_now());
+        let (orders, failed) = lock(&self.state).defense.tick(unix_now());
         orders.iter().for_each(|order| self.order(order));
-        for ip in stuck {
+        for act in failed {
+            lock(&self.state).act(unix_now(), act.clone());
+            // What the user has asked for from the panel, they see there.
+            let stuck = act.what == "stuck";
+            let Some(ip) = act.ip.filter(|_| stuck || act.by == By::Miellat) else {
+                continue;
+            };
             self.tell(
                 Kind::Setting,
-                if self.lang() == Lang::Fr {
-                    format!("{ip} n'a pas pu être rétabli : Home Assistant ne confirme pas.")
-                } else {
-                    format!("{ip} could not be restored: Home Assistant does not confirm it.")
+                match (self.lang(), stuck) {
+                    (Lang::Fr, true) => {
+                        format!("{ip} n'a pas pu être rétabli : Home Assistant ne confirme pas.")
+                    }
+                    (Lang::Fr, false) => {
+                        format!("{ip} n'est peut-être pas isolé : Home Assistant ne confirme pas.")
+                    }
+                    (_, true) => {
+                        format!("{ip} could not be restored: Home Assistant does not confirm it.")
+                    }
+                    (_, false) => {
+                        format!("{ip} may not be isolated: Home Assistant does not confirm it.")
+                    }
                 },
             );
         }
@@ -986,6 +1060,7 @@ impl Hub {
             .map(|alert| alert.event.key())
             .collect();
         let mut state = lock(&self.state);
+        state.defense.prune(unix_now());
         let mut network = state.network.summary();
         let total = self.scan_total.load(Relaxed);
         let done = self.scan_done.load(Relaxed);
@@ -1012,6 +1087,7 @@ impl Hub {
                 "waiting": waiting,
                 // Tells the panel that there is something new to fetch.
                 "newest": state.notices.front().map(|event| (event.key(), state.notices.len())),
+                "acted": state.acted,
             },
             "webhooks": state.webhooks,
             "traps": state.traps,
@@ -1057,6 +1133,21 @@ impl Hub {
                 self.tell(Kind::Setting, text);
             }
         };
+        let by = if remote { By::Home } else { By::Panel };
+        let about = |what: &str, ip: IpAddr| Act {
+            ip: Some(ip),
+            ..Act::new(what, by)
+        };
+        let switched = |what: &str, on: bool| Act {
+            on: Some(on),
+            ..Act::new(what, by)
+        };
+        let named = |what: &str, name: &str| Act {
+            name: Some(name.into()),
+            ..Act::new(what, by)
+        };
+        // For the history: only what has really changed something.
+        let mut done = None;
         match command {
             Command::Test => {
                 self.test();
@@ -1081,37 +1172,53 @@ impl Hub {
                     let minutes = minutes.clamp(1, 7 * 24 * 60);
                     muted.insert(ip, End::after(minutes));
                     println!("{ip} ignored for {minutes} min");
+                    done = Some(Act {
+                        count: Some(minutes),
+                        ..about("ignored", ip)
+                    });
                 }
             }
             Command::Known { ip } => {
-                if !lock(&self.state).add_known(ip) {
+                let mut state = lock(&self.state);
+                done = (!state.known.contains(&ip)).then(|| about("ignored", ip));
+                if !state.add_known(ip) {
                     return Err("too many ignored devices".into());
                 }
+                drop(state);
                 lock(&self.muted).remove(&ip);
                 println!("{ip} always ignored");
             }
             Command::Watch { ip } => {
-                lock(&self.muted).remove(&ip);
-                lock(&self.state).known.retain(|known| *known != ip);
+                let muted = lock(&self.muted).remove(&ip).is_some();
+                let mut state = lock(&self.state);
+                done = (muted || state.known.contains(&ip)).then(|| about("watched", ip));
+                state.known.retain(|known| *known != ip);
                 println!("{ip} no longer ignored");
             }
             Command::Forget => {
-                lock(&self.state).known.clear();
-                lock(&self.muted).clear();
+                let known = std::mem::take(&mut lock(&self.state).known);
+                let muted = std::mem::take(&mut *lock(&self.muted));
+                let any = !known.is_empty() || !muted.is_empty();
+                done = any.then(|| Act::new("unignored", by));
                 println!("no more ignored devices");
             }
             Command::Pause { minutes } => {
                 let minutes = minutes.clamp(1, MAX_PAUSE);
                 *lock(&self.paused) = Some(End::after(minutes));
                 println!("alerts paused for {minutes} min");
+                done = Some(Act {
+                    count: Some(minutes),
+                    ..Act::new("paused", by)
+                });
                 announce(
                     format!("Alertes en pause pendant {minutes} min (commande MQTT)."),
                     format!("Alerts paused for {minutes} min (MQTT command)."),
                 );
             }
             Command::Resume => {
-                *lock(&self.paused) = None;
+                let paused = lock(&self.paused).take();
                 println!("alerts resumed");
+                done = paused.map(|_| Act::new("resumed", by));
             }
             Command::Decoy { service, on } => {
                 let name = service.key().to_uppercase();
@@ -1123,6 +1230,10 @@ impl Hub {
                 }
                 drop(state);
                 println!("decoy {name} turned {}", if on { "on" } else { "off" });
+                done = (was_on != on).then(|| Act {
+                    on: Some(on),
+                    ..named("decoy", service.key())
+                });
                 if was_on && !on {
                     announce(
                         format!("Leurre {name} coupé (commande MQTT)."),
@@ -1131,7 +1242,8 @@ impl Hub {
                 }
             }
             Command::AllDecoys => {
-                lock(&self.state).off.clear();
+                let off = std::mem::take(&mut lock(&self.state).off);
+                done = (!off.is_empty()).then(|| Act::new("decoys", by));
                 println!("all decoys turned on");
             }
             Command::Trap { name } => {
@@ -1146,6 +1258,10 @@ impl Hub {
                 let token = random_hex(6).map_err(text)?;
                 let password = format!("Bkp-{}", random_hex(5).map_err(text)?);
                 println!("trap created: {name}");
+                done = Some(Act {
+                    on: Some(true),
+                    ..named("trap", &name)
+                });
                 let trap = Trap {
                     token,
                     password,
@@ -1160,6 +1276,10 @@ impl Hub {
                     return Err("unknown trap".into());
                 }
                 println!("trap removed: {name}");
+                done = Some(Act {
+                    on: Some(false),
+                    ..named("trap", &name)
+                });
                 announce(
                     format!("Piège « {name} » supprimé (commande MQTT)."),
                     format!("Trap \"{name}\" removed (MQTT command)."),
@@ -1187,38 +1307,72 @@ impl Hub {
                 if lock(&self.state).network.place.is_none() {
                     return Err("the network is not known yet: open the panel".into());
                 }
+                *lock(&self.scan_by) = by;
                 self.scan_asked.notify_one();
                 return Ok(());
             }
-            Command::Nightly { on } => lock(&self.state).network.nightly = on,
-            Command::TellNew { on } => lock(&self.state).network.tell = on,
-            Command::NoPhone { on } => lock(&self.state).no_phone = on,
+            Command::Nightly { on } => {
+                let was = std::mem::replace(&mut lock(&self.state).network.nightly, on);
+                done = (was != on).then(|| switched("nightly", on));
+            }
+            Command::TellNew { on } => {
+                let was = std::mem::replace(&mut lock(&self.state).network.tell, on);
+                done = (was != on).then(|| switched("tell_new", on));
+            }
+            Command::NoPhone { on } => {
+                let was = std::mem::replace(&mut lock(&self.state).no_phone, on);
+                done = (was != on).then(|| switched("no_phone", on));
+            }
             Command::Accept { ip, port, on } => {
                 if !lock(&self.state).network.accept(ip, port, on) {
                     return Err("unknown device".into());
                 }
+                done = Some(Act {
+                    count: port.map(u64::from),
+                    on: Some(on),
+                    ..about("accepted", ip.into())
+                });
             }
             Command::ForgetNetwork => {
                 lock(&self.state).network.forget();
                 println!("devices of the network forgotten");
+                done = Some(Act::new("forgotten", by));
             }
-            Command::Isolate { ip, mac, minutes } => {
+            Command::Isolate {
+                ip,
+                mac,
+                minutes,
+                way,
+            } => {
                 let minutes = minutes.map(|minutes| minutes.clamp(1, 7 * 24 * 60));
-                self.isolate(ip, Some(&mac), minutes)?;
+                self.isolate(ip, Some(&mac), minutes, way.as_deref())?;
             }
-            Command::AutoIsolate { on, level } => {
-                let level = level.unwrap_or(Severity::Critical);
+            Command::AutoIsolate { on } => {
+                let was = std::mem::replace(&mut lock(&self.state).defense.auto, on);
+                done = (was != on).then(|| switched("auto", on));
+            }
+            Command::AutoLasts { level, minutes } => {
                 if level < Severity::Low {
                     return Err("unknown level".into());
                 }
-                lock(&self.state).defense.auto = on.then_some(level);
+                let minutes = minutes.map(|minutes| minutes.min(7 * 24 * 60));
+                let mut state = lock(&self.state);
+                let was = std::mem::replace(state.defense.lasts.of(level), minutes);
+                done = (was != minutes).then(|| Act {
+                    name: json!(level).as_str().map(String::from),
+                    count: minutes,
+                    ..Act::new("lasts", by)
+                });
             }
             Command::Restore { ip } => {
-                if !lock(&self.state).defense.restore(ip) {
+                let back = lock(&self.state).defense.restore(ip, by);
+                if back.is_empty() {
                     return Err("this device is not isolated".into());
                 }
-                println!("asked Home Assistant to restore {ip}");
-                self.order(&Order { ip, isolate: false });
+                for ip in back {
+                    println!("asked Home Assistant to restore {ip}");
+                    self.order(&Order { ip, isolate: false });
+                }
                 announce(
                     format!("Appareil {ip} rétabli (commande MQTT)."),
                     format!("Device {ip} restored (MQTT command)."),
@@ -1228,11 +1382,15 @@ impl Hub {
                 let mut state = lock(&self.state);
                 let mac = state.network.mac(ip).map(String::from);
                 let mac = mac.ok_or("the MAC address of this device is not known")?;
-                if on {
-                    state.defense.protected.insert(mac);
+                let changed = if on {
+                    state.defense.protected.insert(mac)
                 } else {
-                    state.defense.protected.remove(&mac);
-                }
+                    state.defense.protected.remove(&mac)
+                };
+                done = changed.then(|| Act {
+                    on: Some(on),
+                    ..about("protected", ip.into())
+                });
                 state.network.touch();
             }
             Command::Settle { ip } => lock(&self.state).defense.settle(unix_now(), ip),
@@ -1243,17 +1401,30 @@ impl Hub {
                 lock(&self.state).read(unix_now(), key);
             }
             Command::Check => {
+                if !remote {
+                    lock(&self.state).defense.ask(unix_now());
+                }
                 self.ask_ready();
                 return Ok(());
             }
-            Command::Ready { isolates } => {
-                let before = std::mem::replace(&mut lock(&self.state).defense.ready, isolates);
-                if before == isolates {
+            Command::Ready {
+                id,
+                kind,
+                macs,
+                shared,
+            } => {
+                let mut state = lock(&self.state);
+                if !state.defense.answer(unix_now(), id, kind, macs, shared)? {
                     return Ok(());
                 }
             }
-            Command::Isolated { ip, on } => {
-                lock(&self.state).defense.confirm(unix_now(), ip, on);
+            Command::Isolated { id, ip, on } => {
+                done = lock(&self.state).defense.confirm(ip, &id, on);
+            }
+            Command::Tried { way } => {
+                if !lock(&self.state).defense.tried(unix_now(), &way) {
+                    return Err("unknown automation".into());
+                }
             }
             Command::Language { language } => {
                 lock(&self.state).language = Some(language);
@@ -1262,11 +1433,15 @@ impl Hub {
             Command::Clear => {
                 lock(&self.state).reset();
                 println!("alerts and counters cleared");
+                done = Some(Act::new("cleared", by));
                 announce(
                     "Alertes et compteurs effacés (commande MQTT).".into(),
                     "Alerts and counters cleared (MQTT command).".into(),
                 );
             }
+        }
+        if let Some(act) = done {
+            lock(&self.state).act(unix_now(), act);
         }
         self.save();
         self.publish_state();

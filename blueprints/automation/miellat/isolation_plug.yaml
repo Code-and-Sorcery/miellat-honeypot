@@ -1,0 +1,65 @@
+# Written by scripts/translate.py from isolement_prise.yaml: do not edit.
+blueprint:
+  name: Miellat - Isolate with a smart plug
+  description: >-
+    Turns off the plug of a device when Miellat asks to isolate it. Create one automation for
+    each device. Choose neither the plug of your router nor that of Home Assistant. Needs MQTT.
+  domain: automation
+  author: Code and Sorcery
+  source_url: https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/blueprints/automation/miellat/isolation_plug.yaml
+  homeassistant:
+    min_version: "2025.10.0"
+  input:
+    device_mac:
+      name: MAC address of the device
+      description: It is on the page of the device, in Miellat.
+      selector:
+        text:
+    plug:
+      name: Plug of this device
+      selector:
+        entity:
+          filter:
+            - domain: switch
+
+mode: queued
+max: 100
+
+triggers:
+  - trigger: mqtt
+    topic: miellat/isolate
+
+variables:
+  order: "{{ trigger.payload_json | default({}, true) }}"
+  way: "{{ this.entity_id }}"
+  mac: "{{ order.mac | default('', true) }}"
+  device_mac: !input device_mac
+  plug: !input plug
+
+conditions:
+  - condition: template
+    value_template: "{{ order.action == 'check' or order.action in ['isolate', 'restore'] and order.way == way }}"
+
+actions:
+  - choose:
+      - conditions: "{{ order.action == 'check' }}"
+        sequence:
+          - action: mqtt.publish
+            data:
+              topic: miellat/command
+              qos: 1
+              payload: >-
+                {{ {'action': 'ready', 'id': way, 'kind': 'plug', 'shared': false,
+                    'macs': [device_mac]} | to_json }}
+    default:
+      - action: "{{ 'switch.turn_on' if order.action == 'restore' else 'switch.turn_off' }}"
+        target:
+          entity_id: "{{ plug }}"
+      - wait_template: "{{ is_state(plug, 'on' if order.action == 'restore' else 'off') }}"
+        timeout: "00:01:00"
+        continue_on_timeout: false
+      - action: mqtt.publish
+        data:
+          topic: miellat/command
+          qos: 1
+          payload: "{{ {'action': 'isolated', 'id': way, 'ip': order.ip, 'on': order.action == 'isolate'} | to_json }}"

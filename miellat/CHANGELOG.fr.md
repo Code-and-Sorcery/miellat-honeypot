@@ -2,6 +2,58 @@
 
 [English](CHANGELOG.md) · **Français**
 
+## 0.11.0
+
+- **Activité** : la cloche a un deuxième onglet, avec les 200 dernières actions, jour par jour : appareils isolés,
+  rétablis ou ignorés, scans, pauses, leurres, pièges et réglages. Chaque ligne dit si l'action vient du panneau, de
+  Home Assistant ou de Miellat.
+- **Moyen d'isolement** : un guide vous aide à le choisir, à le régler et à l'essayer. Cinq blueprints sont proposés :
+  routeur TP-Link, UniFi ou Netgear, prise connectée, et Wi-Fi ou script. Vous pouvez en utiliser plusieurs.
+  **Si vous aviez rempli les actions pour isoler** dans l'automatisation Miellat, elles ne servent plus : suivez le
+  guide, dans les réglages, puis réimportez le blueprint Miellat.
+- *Isoler automatiquement* peut être activé avant d'avoir défini un moyen : une pastille dit qu'il n'aura pas d'effet.
+- Le téléphone est prévenu quand l'isolement automatique n'a pas pu couper un appareil.
+- **Isolement automatique** : chaque gravité d'alerte a sa propre durée, de 1 h à 7 jours, jusqu'à nouvel ordre, ou
+  aucune. Une alerte plus grave peut prolonger un isolement en cours, jamais le raccourcir. **Si vous l'aviez activé,
+  réactivez-le dans les réglages** : plus d'alertes isolent désormais.
+- Dans les réglages, la carte *Données enregistrées* regroupe *Effacer les alertes* et *Oublier les appareils*.
+- Sur ordinateur, le nom de l'app reste visible en haut du panneau et les onglets sont centrés.
+- Sur téléphone, le nom de l'app et la cloche restent fixés en haut de l'écran.
+- Sur une fenêtre de largeur moyenne, le menu reste en haut, en icônes, avec le nom de la page ouverte.
+  Le menu passe d'un affichage à l'autre avec une animation.
+- Quand l'app est injoignable, une icône le signale en haut, à gauche de la cloche. Un clic dessus donne les causes
+  possibles et la date de la dernière réponse. Les bannières habituelles restent affichées.
+- Les boutons ont une couleur pleine : ils ne se confondent plus avec les icônes. Un bouton indisponible est gris
+  et ne réagit plus au survol.
+- Sur la fiche d'un appareil, les adresses *IP* et *Mac* ont chacune leur étiquette. Sur téléphone, le score
+  de risque est en face de *Retour*.
+- La bulle d'un bouton bloqué disparaît avec la souris, même après un clic.
+- *Pause*, *Reprendre*, *Tester* et l'état des alertes changent avec une animation.
+- Dans la cloche, les notifications marquées comme lues s'estompent, et le bouton qui les marque confirme avec une coche.
+- Un bouton qui demande *Confirmer* change de mot avec une animation et ne bouge plus sous la souris.
+- Quand tout est calme, la bannière dit que les leurres répondent et sont intacts.
+- Le code MITRE ATT&CK d'une alerte se distingue du conseil qui le précède.
+- Sur un écran très étroit, les bannières passent l'une après l'autre toutes les 5 secondes, avec des points à droite.
+  Un glissement vers le haut ou le bas change aussi de bannière. Sur ordinateur, seul le clic le fait désormais.
+- Cliquer plusieurs fois sur un onglet ou sur *Voir la fiche* ne rejoue plus l'animation.
+
+## 0.10.1
+
+- Sur l'accueil, l'icône des alertes est verte quand il n'y en a eu aucune depuis 7 jours.
+- Sur la fiche d'un appareil, la rubrique *Historique* s'appelle *Alertes*.
+- *Par appareil* et *Par date* : un clic n'importe où sur le bouton bascule de l'un à l'autre, avec une animation.
+- **Deux bannières sur toutes les pages** : l'état du réseau, et le scan avec les appareils à traiter. Une coche verte
+  annonce la fin d'un scan.
+- Les bannières s'ouvrent et se replient sans à-coup : titre, texte et bouton glissent à leur place.
+- La bannière du premier scan a la même hauteur que les autres.
+- Le message de coupure dit maintenant *L'application est actuellement injoignable*, avec les causes possibles.
+- Pendant une coupure, une bulle dit pourquoi un bouton est grisé, au survol, au clavier ou au toucher.
+- Réglages : une carte *Alertes* plus claire, avec l'état des notifications et les exports en boutons.
+- Réglages : chaque carte garde sa hauteur, au lieu de s'étirer. La carte *Dernières actions* a disparu.
+- Réglages : l'icône d'une option de *Scan et isolement* est verte quand l'option est active.
+- Réglages : la ligne *Jamais isolés* a disparu. Votre routeur, Home Assistant et vos téléphones restent protégés.
+- Les lignes des listes vont jusqu'au bord, sous la barre de défilement.
+
 ## 0.10.0
 
 - **Alertes et appareils réunis** dans un seul onglet, à lire *par appareil* ou *par date*. Les exports CSV et JSON sont

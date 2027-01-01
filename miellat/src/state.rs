@@ -18,6 +18,7 @@ const MAX_DEVICES: usize = 256;
 const VISIT: u64 = 3600;
 const MAX_RECENT: usize = 200;
 const MAX_NOTICES: usize = 50;
+const MAX_ACTS: usize = 200;
 const MAX_READ: usize = 200;
 const MAX_SESSIONS: usize = 30;
 const MAX_LINES: usize = 50;
@@ -27,6 +28,44 @@ const SESSION: u64 = 600;
 const MAX_NAMES: usize = 10;
 /// Sent at each refresh of the panel; the others only when asked for.
 const FIRST: usize = 20;
+
+/// Who is behind an action.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum By {
+    Panel,
+    /// Home Assistant, over MQTT.
+    Home,
+    /// Nobody: the app itself.
+    #[default]
+    Miellat,
+}
+
+/// One line of the history of what was done, by the user or by the app.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Act {
+    pub at: u64,
+    pub what: String,
+    pub by: By,
+    pub ip: Option<IpAddr>,
+    /// Name of the device, of the trap or of the decoy.
+    pub name: Option<String>,
+    /// Minutes, port or devices.
+    pub count: Option<u64>,
+    /// Turned on or off.
+    pub on: Option<bool>,
+}
+
+impl Act {
+    pub fn new(what: &str, by: By) -> Self {
+        Act {
+            what: what.into(),
+            by,
+            ..Act::default()
+        }
+    }
+}
 
 /// To leave anywhere: a link and a password that nobody has a reason to use.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -111,6 +150,9 @@ pub struct State {
     pub defense: Defense,
     /// Messages that are not alerts about an intruder, newest first: test, new device…
     pub notices: VecDeque<Event>,
+    /// What was done, newest first, and how many since the start.
+    pub acts: VecDeque<Act>,
+    pub acted: u64,
     /// Notifications up to this date have been read, and some of the later ones.
     pub read: Option<u64>,
     pub read_too: Vec<String>,
@@ -225,6 +267,22 @@ impl State {
         self.notices.truncate(MAX_NOTICES);
     }
 
+    /// Adds a line to the history.
+    pub fn act(&mut self, unix: u64, act: Act) {
+        let known = |ip| match ip {
+            IpAddr::V4(ip) => self.network.name(ip).map(String::from),
+            IpAddr::V6(_) => None,
+        };
+        let name = act.name.clone().or_else(|| act.ip.and_then(known));
+        self.acts.push_front(Act {
+            at: unix,
+            name,
+            ..act
+        });
+        self.acts.truncate(MAX_ACTS);
+        self.acted += 1;
+    }
+
     /// One notification has been read, or all of them.
     pub fn read(&mut self, unix: u64, key: Option<String>) {
         let Some(key) = key else {
@@ -298,6 +356,8 @@ impl State {
             incidents: self.incidents,
             network: std::mem::take(&mut self.network),
             defense: std::mem::take(&mut self.defense),
+            acts: std::mem::take(&mut self.acts),
+            acted: self.acted,
             read: self.read,
             seal: std::mem::take(&mut self.seal),
             ..State::default()

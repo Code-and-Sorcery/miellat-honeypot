@@ -423,7 +423,7 @@ pub async fn watch(hub: Arc<Hub>) {
         hub.scan_start(addresses.len());
         let ports = PORTS.map(|(port, ..)| port).to_vec();
         let results = look(&hub, addresses, ports).await;
-        hub.scan_end(results);
+        hub.scan_end(results, asked);
         // Never one right after the other.
         sleep(SECOND).await;
     }

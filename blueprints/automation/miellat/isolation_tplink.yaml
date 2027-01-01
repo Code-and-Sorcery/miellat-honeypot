@@ -1,0 +1,66 @@
+# Written by scripts/translate.py from isolement_tplink.yaml: do not edit.
+blueprint:
+  name: Miellat - Isolate with a TP-Link router
+  description: >-
+    Cuts a device off the network when Miellat asks, with the TP-Link Router integration (HACS).
+    On the router, access control must be on, in blacklist mode. Needs MQTT.
+  domain: automation
+  author: Code and Sorcery
+  source_url: https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/blueprints/automation/miellat/isolation_tplink.yaml
+  homeassistant:
+    min_version: "2025.10.0"
+  input:
+    router:
+      name: Your router
+      selector:
+        device:
+          filter:
+            - integration: tplink_router
+
+mode: queued
+max: 100
+
+triggers:
+  - trigger: mqtt
+    topic: miellat/isolate
+
+variables:
+  order: "{{ trigger.payload_json | default({}, true) }}"
+  way: "{{ this.entity_id }}"
+  mac: "{{ order.mac | default('', true) }}"
+  name: "{{ order.name | default(order.ip | default(''), true) }}"
+  router: !input router
+
+conditions:
+  - condition: template
+    value_template: "{{ order.action == 'check' or order.action in ['isolate', 'restore'] and order.way == way }}"
+
+actions:
+  - choose:
+      - conditions: "{{ order.action == 'check' }}"
+        sequence:
+          - action: mqtt.publish
+            data:
+              topic: miellat/command
+              qos: 1
+              payload: >-
+                {{ {'action': 'ready', 'id': way, 'kind': 'tplink', 'shared': false,
+                    'macs': none} | to_json }}
+    default:
+      - if: "{{ order.action == 'isolate' }}"
+        then:
+          - action: tplink_router.block_device
+            data:
+              device: "{{ router }}"
+              mac: "{{ mac }}"
+              name: "{{ name }}"
+        else:
+          - action: tplink_router.unblock_device
+            data:
+              device: "{{ router }}"
+              mac: "{{ mac }}"
+      - action: mqtt.publish
+        data:
+          topic: miellat/command
+          qos: 1
+          payload: "{{ {'action': 'isolated', 'id': way, 'ip': order.ip, 'on': order.action == 'isolate'} | to_json }}"

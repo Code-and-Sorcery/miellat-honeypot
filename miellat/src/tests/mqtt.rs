@@ -1,4 +1,5 @@
 use super::*;
+use crate::hub::TOPIC_ISOLATE;
 use crate::hub::TOPIC_RESULT;
 
 #[test]
@@ -229,6 +230,10 @@ async fn full_session() {
     let again = timeout(RESEND * 3, message(&mut stream, TOPIC_NOTIFY)).await;
     assert!(again.unwrap().1.contains(r#""id":2"#));
     publish(&mut stream, TOPIC_COMMAND, &received(2), false).await;
+
+    // Automations that isolate are asked again from time to time.
+    let asked = timeout(RESEND * ASK * 3, message(&mut stream, TOPIC_ISOLATE)).await;
+    assert!(asked.unwrap().1.contains("check"));
 
     // Reconnects by itself, and announces itself again.
     drop(stream);

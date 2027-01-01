@@ -1,0 +1,99 @@
+blueprint:
+  name: Miellat - Isoler par un Wi-Fi ou un script
+  description: >-
+    Éteint un Wi-Fi ou lance votre script quand Miellat demande d'isoler un appareil. Remplissez
+    l'interrupteur du Wi-Fi, ou les deux scripts. Nécessite MQTT.
+  domain: automation
+  author: Code and Sorcery
+  source_url: https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/blueprints/automation/miellat/isolement_wifi.yaml
+  homeassistant:
+    min_version: "2025.10.0"
+  input:
+    wifi:
+      name: Wi-Fi à éteindre
+      description: >-
+        L'interrupteur de ce Wi-Fi, par exemple celui des invités. Tous ses appareils sont coupés
+        ensemble.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: switch
+    isolate_script:
+      name: Ou script pour isoler
+      description: >-
+        Il reçoit les variables ip, mac, name et minutes. Une demande peut arriver deux fois : la
+        refaire ne doit rien changer.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: script
+    restore_script:
+      name: Et script pour rétablir
+      description: Il reçoit les mêmes variables.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: script
+
+# Dans l'ordre des demandes : rétablir ne doit jamais passer avant isoler.
+mode: queued
+max: 100
+
+triggers:
+  - trigger: mqtt
+    topic: miellat/isolate
+
+variables:
+  order: "{{ trigger.payload_json | default({}, true) }}"
+  # Le nom sous lequel l'app connaît cette automatisation.
+  way: "{{ this.entity_id }}"
+  mac: "{{ order.mac | default('', true) }}"
+  wifi: !input wifi
+  isolate_script: !input isolate_script
+  restore_script: !input restore_script
+
+conditions:
+  - condition: template
+    value_template: "{{ order.action == 'check' or order.action in ['isolate', 'restore'] and order.way == way }}"
+
+actions:
+  - choose:
+      # L'app demande qui sait isoler, et quels appareils. macs vide : n'importe lequel.
+      - conditions: "{{ order.action == 'check' }}"
+        sequence:
+          # Rien à éteindre, ou un script sans l'autre : ce moyen n'est pas prêt.
+          - condition: template
+            value_template: "{{ wifi != '' or isolate_script != '' and restore_script != '' }}"
+          - action: mqtt.publish
+            data:
+              topic: miellat/command
+              qos: 1
+              payload: >-
+                {{ {'action': 'ready', 'id': way, 'kind': 'wifi' if wifi else 'script', 'shared': wifi != '',
+                    'macs': none} | to_json }}
+    default:
+      # Une action qui échoue arrête tout : l'app n'a pas de réponse, et le dit.
+      - if: "{{ wifi != '' }}"
+        then:
+          - action: "{{ 'switch.turn_on' if order.action == 'restore' else 'switch.turn_off' }}"
+            target:
+              entity_id: "{{ wifi }}"
+          # Confirmé seulement quand l'interrupteur a vraiment changé.
+          - wait_template: "{{ is_state(wifi, 'on' if order.action == 'restore' else 'off') }}"
+            timeout: "00:01:00"
+            continue_on_timeout: false
+        else:
+          - action: "{{ isolate_script if order.action == 'isolate' else restore_script }}"
+            data:
+              ip: "{{ order.ip }}"
+              mac: "{{ mac }}"
+              name: "{{ order.name | default(order.ip, true) }}"
+              minutes: "{{ order.minutes | default(0, true) }}"
+      - action: mqtt.publish
+        data:
+          topic: miellat/command
+          qos: 1
+          payload: "{{ {'action': 'isolated', 'id': way, 'ip': order.ip, 'on': order.action == 'isolate'} | to_json }}"

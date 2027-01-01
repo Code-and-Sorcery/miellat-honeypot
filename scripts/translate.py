@@ -11,6 +11,11 @@ FILES = {
     BLUEPRINTS + "alerte.yaml": BLUEPRINTS + "alert_en.yaml",
     BLUEPRINTS + "silence.yaml": BLUEPRINTS + "silence_en.yaml",
     BLUEPRINTS + "resume.yaml": BLUEPRINTS + "summary_en.yaml",
+    BLUEPRINTS + "isolement_tplink.yaml": BLUEPRINTS + "isolation_tplink.yaml",
+    BLUEPRINTS + "isolement_unifi.yaml": BLUEPRINTS + "isolation_unifi.yaml",
+    BLUEPRINTS + "isolement_netgear.yaml": BLUEPRINTS + "isolation_netgear.yaml",
+    BLUEPRINTS + "isolement_prise.yaml": BLUEPRINTS + "isolation_plug.yaml",
+    BLUEPRINTS + "isolement_wifi.yaml": BLUEPRINTS + "isolation_wifi.yaml",
     "dashboard/miellat.yaml": "dashboard/miellat_en.yaml",
 }
 # Already in both languages: must not be translated.
@@ -46,14 +51,35 @@ WORDS = {
     "Voix des enceintes": "Voice of the speakers",
     "Un service de synthèse vocale, nécessaire pour les annonces.": "A text-to-speech service, needed for announcements.",
     "Caméra à joindre à la notification": "Camera to attach to the notification",
-    "Isoler un appareil": "Isolate a device",
-    "Facultatif. Miellat demande, votre maison agit : blocage par votre routeur, prise connectée,\n        script. Remplissez les deux listes, l'une défait ce que fait l'autre.":
-        "Optional. Miellat asks, your home acts: block by your router, smart plug, script. Fill in\n        both lists, one undoes what the other does.",
-    "Actions pour isoler": "Actions to isolate",
-    "Les variables ip, mac, name et minutes sont utilisables dans les modèles. Une demande peut\n            arriver deux fois : la refaire ne doit rien changer.":
-        "The variables ip, mac, name and minutes can be used in templates. A request may arrive\n            twice: doing it again must change nothing.",
-    "Actions pour rétablir": "Actions to restore",
-    "Les mêmes variables sont utilisables.": "The same variables can be used.",
+    # Isolation.
+    "Miellat - Isoler par un routeur TP-Link": "Miellat - Isolate with a TP-Link router",
+    "Miellat - Isoler par un routeur UniFi": "Miellat - Isolate with a UniFi router",
+    "Miellat - Isoler par un routeur Netgear": "Miellat - Isolate with a Netgear router",
+    "Miellat - Isoler par une prise connectée": "Miellat - Isolate with a smart plug",
+    "Miellat - Isoler par un Wi-Fi ou un script": "Miellat - Isolate with a Wi-Fi or a script",
+    "Coupe un appareil du réseau quand Miellat le demande, avec l'intégration TP-Link Router (HACS).\n    Sur le routeur, le contrôle d'accès doit être activé, en mode liste noire. Nécessite MQTT.":
+        "Cuts a device off the network when Miellat asks, with the TP-Link Router integration (HACS).\n    On the router, access control must be on, in blacklist mode. Needs MQTT.",
+    "Coupe un appareil du réseau quand Miellat le demande, avec l'intégration UniFi Network.\n    Dans les options de l'intégration, ajoutez les appareils à isoler aux clients dont l'accès au\n    réseau est contrôlé. Nécessite MQTT.":
+        "Cuts a device off the network when Miellat asks, with the UniFi Network integration. In the\n    options of the integration, add the devices to isolate to the network access controlled\n    clients. Needs MQTT.",
+    "Coupe un appareil du réseau quand Miellat le demande, avec l'intégration NETGEAR.\n    Sur le routeur, activez le contrôle d'accès. Dans Home Assistant, activez l'interrupteur de\n    chaque appareil à isoler. Nécessite MQTT.":
+        "Cuts a device off the network when Miellat asks, with the NETGEAR integration. On the\n    router, turn access control on. In Home Assistant, enable the switch of each device to\n    isolate. Needs MQTT.",
+    "Éteint la prise d'un appareil quand Miellat demande de l'isoler. Créez une automatisation par\n    appareil. Ne choisissez ni la prise de votre box, ni celle de Home Assistant. Nécessite MQTT.":
+        "Turns off the plug of a device when Miellat asks to isolate it. Create one automation for\n    each device. Choose neither the plug of your router nor that of Home Assistant. Needs MQTT.",
+    "Éteint un Wi-Fi ou lance votre script quand Miellat demande d'isoler un appareil. Remplissez\n    l'interrupteur du Wi-Fi, ou les deux scripts. Nécessite MQTT.":
+        "Turns a Wi-Fi off or runs your script when Miellat asks to isolate a device. Fill in the\n    switch of the Wi-Fi, or both scripts. Needs MQTT.",
+    "Votre routeur": "Your router",
+    "Adresse MAC de l'appareil": "MAC address of the device",
+    "Elle se trouve sur la fiche de l'appareil, dans Miellat.": "It is on the page of the device, in Miellat.",
+    "Prise de cet appareil": "Plug of this device",
+    "Wi-Fi à éteindre": "Wi-Fi to turn off",
+    "L'interrupteur de ce Wi-Fi, par exemple celui des invités. Tous ses appareils sont coupés\n        ensemble.":
+        "The switch of this Wi-Fi, for example the guest one. All its devices are cut off together.",
+    "Ou script pour isoler": "Or script to isolate",
+    "Il reçoit les variables ip, mac, name et minutes. Une demande peut arriver deux fois : la\n        refaire ne doit rien changer.":
+        "It gets the variables ip, mac, name and minutes. A request may arrive twice: doing it\n        again must change nothing.",
+    "Et script pour rétablir": "And script to restore",
+    "Il reçoit les mêmes variables.": "It gets the same variables.",
+    "Aucun interrupteur pour cet appareil.": "No switch for this device.",
     "Gravité minimale": "Minimum severity",
     "Toute connexion": "Any connection",
     "Tentatives d'identification et attaques": "Login attempts and attacks",

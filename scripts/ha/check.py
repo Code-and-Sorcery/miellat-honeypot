@@ -303,32 +303,86 @@ def phase():
     return json.loads(panel("/data"))["defense"]["isolated"].get(broker, {}).get("phase")
 
 
-def cut(**inputs):
-    single(phones, **inputs)
-    time.sleep(2)
-    order(action="check")
+def ways():
+    return json.loads(panel("/data"))["defense"]["ways"]
 
 
-steps = {f"{kind}_actions": [{"action": "rest_command.sink", "data": {
-    "payload": {kind: "{{ mac }} {{ name }} {{ ip }} {{ minutes }}"}}}] for kind in ("isolate", "restore")}
+def add(kind, file, **inputs):
+    """Creates an automation like in the interface, and waits for the app to know it."""
+    way = "automation.cut_" + kind
+    call("POST", "/api/config/automation/config/cut_" + kind, {"alias": "cut_" + kind, "use_blueprint": {
+        "path": f"miellat/{file}.yaml", "input": inputs}})
+    wait(f"{file} is valid", lambda: state(way)["state"] == "on")
+    return way
+
+
+def remove(kind):
+    call("DELETE", "/api/config/automation/config/cut_" + kind)
+
+
+def asked(check):
+    """What the open panel does: asks, then looks at the answers."""
+    def look():
+        order(action="check")
+        time.sleep(0.5)
+        return check()
+    return look
+
+
+for router in ("unifi", "netgear", "tplink_router"):
+    assert call("POST", "/api/config/config_entries/flow", {"handler": router})["type"] == "create_entry", router
+wait("the fake routers are there", lambda: state("switch.unifi_client") and state("switch.netgear_client"))
 isolate = {"action": "isolate", "ip": broker, "mac": "02:00:5E:10:00:83", "minutes": 60}
-cut(isolate_actions=steps["isolate_actions"])
-time.sleep(1)
-assert not order(**isolate)["defense"]["ready"] and phase() is None, "nothing to restore with"
-cut(**steps)
-wait("the automation can isolate", lambda: json.loads(panel("/data"))["defense"]["ready"])
+mac, lower = [isolate["mac"]], isolate["mac"].lower()
+plug = "switch.decorative_lights"
+told = f"{isolate['mac']} Broker {broker} 60"
+
+
+def turned(entity, value):
+    return lambda: state(entity)["state"] == value
+
+
+# For each means: what it can isolate, what shows that the device is cut off, then back.
+router = call("POST", "/api/template", {"template": "{{ device_id('tplink_router client') }}"})
+means = {
+    "tplink": ("isolement_tplink", {"router": router}, None, turned("sensor.blocked", isolate["mac"]), turned("sensor.blocked", "none")),
+    "unifi": ("isolement_unifi", {}, mac, turned("switch.unifi_client", "on"), turned("switch.unifi_client", "off")),
+    "netgear": ("isolement_netgear", {}, mac, turned("switch.netgear_client", "off"), turned("switch.netgear_client", "on")),
+    "plug": ("isolement_prise", {"device_mac": "02-00-5e-10-00-83", "plug": plug}, mac, turned(plug, "off"), turned(plug, "on")),
+    "wifi": ("isolement_wifi", {"wifi": plug}, None, turned(plug, "off"), turned(plug, "on")),
+    "script": ("isolement_wifi", {"isolate_script": "script.cut_off", "restore_script": "script.cut_on"}, None,
+               sent(f'"cut_off": "{told}"'), sent(f'"cut_on": "{told}"')),
+}
+assert not ways() and not order(**isolate)["defense"]["ready"] and phase() is None, "nothing can isolate yet"
+add("half", "isolement_wifi", isolate_script="script.cut_off")
+for kind, (file, inputs, macs, off, on) in means.items():
+    way = add(kind, file, **inputs)
+    known = wait(f"the app knows {kind}", asked(lambda: ways().get(way)))
+    assert (known["kind"], known["macs"], known["shared"]) == (kind, macs, kind == "wifi"), known
+    order(**isolate, way=way)
+    wait(f"{kind} isolates", off)
+    wait("and the app knows it", lambda: phase() == "isolated")
+    order(action="restore", ip=broker)
+    wait(f"{kind} restores", on)
+    wait("and the app knows it too", lambda: phase() is None)
+assert set(ways()) == {"automation.cut_" + kind for kind in means}, "a script without the other"
 order(**isolate)
-wait("the user's actions isolate", sent(f'"isolate": "02:00:5E:10:00:83 Broker {broker} 60"'))
+wait("the closest means is chosen", turned(plug, "off"))
+assert json.loads(panel("/data"))["defense"]["isolated"][broker]["way"] == "automation.cut_plug"
 wait("and the app knows it", lambda: phase() == "isolated")
 order(action="restore", ip=broker)
-wait("the user's actions restore", sent(f'"restore": "02:00:5E:10:00:83 Broker {broker} 60"'))
-wait("and the app knows it too", lambda: phase() is None)
-cut(**steps | {"isolate_actions": [{"stop": "router down", "error": True}]})
+wait("the device is back", lambda: phase() is None)
+for kind in ("half", *means):
+    remove(kind)
+wait("deleted automations are forgotten", asked(lambda: not ways()))
+way = add("broken", "isolement_wifi", isolate_script="script.cut_broken", restore_script="script.cut_on")
+wait("the app knows it", asked(lambda: ways().get(way)))
 order(**isolate)
 time.sleep(3)
 assert phase() == "asked", "a failed action was taken for a success"
 order(action="restore", ip=broker)
 wait("a device can be restored after a failure", lambda: phase() is None)
+remove("broken")
 single(phones)
 time.sleep(2)
 
@@ -374,13 +428,17 @@ login("english")
 alert = wait("alerts are in English", pushed('username \\"english\\"'))
 assert [b["title"] for b in alert["data"]["actions"]][:2] == ["Ignore for 1 h", "Always ignore"], alert
 for file, inputs in {"miellat_en": {"phone": phones}, "alert_en": {"webhook_id": "en-alert"},
-                     "silence_en": {"webhook_id": "en-beat"}, "summary_en": {"notify_action": "script.sink"}}.items():
+                     "silence_en": {"webhook_id": "en-beat"}, "summary_en": {"notify_action": "script.sink"},
+                     "isolation_tplink": {"router": router}, "isolation_unifi": {}, "isolation_netgear": {},
+                     "isolation_plug": {"device_mac": isolate["mac"], "plug": plug}, "isolation_wifi": {"wifi": plug}}.items():
     call("POST", "/api/config/automation/config/" + file, {"alias": file, "use_blueprint": {
         "path": f"miellat/{file}.yaml", "input": inputs}})
     wait(f"{file} is valid", lambda: state("automation." + file)["state"] == "on")
 call("POST", "/api/services/automation/trigger", {"entity_id": "automation.summary_en"})
 wait("the English summary is sent", sent("alert(s) in 7 days"))
-for file in ("miellat_en", "alert_en", "silence_en", "summary_en"):
+wait("the English means of isolation answer", asked(lambda: len(ways()) == 5))
+for file in ("miellat_en", "alert_en", "silence_en", "summary_en", *(f"isolation_{kind}" for kind in (
+        "tplink", "unifi", "netgear", "plug", "wifi"))):
     call("DELETE", "/api/config/automation/config/" + file)
 language("fr")
 wait("back to French", lambda: state("binary_sensor.miellat_running")["attributes"]["language"] == "fr")
