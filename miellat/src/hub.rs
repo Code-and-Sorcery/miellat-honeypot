@@ -27,6 +27,8 @@ const MAX_CONNECTIONS_PER_IP: usize = 8;
 const MAX_QUEUE: usize = 200;
 const MAX_MUTED: usize = 256;
 const MAX_TRAPS: usize = 50;
+/// The user decides about this device. The other reasons allow nobody to isolate it.
+const CHOSEN: &str = "chosen";
 /// Trap pages that show a fake password.
 pub const BAITS: [&str; 3] = ["/passwords.txt", "/.env", "/config.json"];
 /// In minutes. A longer pause would be forgotten: decoys can be turned off instead.
@@ -165,10 +167,14 @@ enum Command {
         level: Severity,
         minutes: Option<u64>,
     },
-    /// Never isolate this device.
+    /// Ask the user before isolating this device.
     Protect {
         ip: Ipv4Addr,
         on: bool,
+    },
+    /// The user has decided not to isolate a device that was waiting.
+    Spare {
+        ip: Ipv4Addr,
     },
     /// The alerts of this device are dealt with.
     Settle {
@@ -213,6 +219,7 @@ impl Command {
                 | Command::AutoLasts { .. }
                 | Command::Protect { .. }
                 | Command::Tried { .. }
+                | Command::Spare { .. }
                 | Command::NoPhone { .. }
                 | Command::Read { .. }
         )
@@ -581,17 +588,28 @@ impl Hub {
         );
     }
 
-    /// The user counts on automatic isolation: they must know when no automation suits a device.
+    /// The user counts on automatic isolation: they must know when it could not act, either because
+    /// no automation suits the device, or because they wanted to decide by themselves.
     fn missed(&self, ip: Ipv4Addr) {
         let mut state = lock(&self.state);
         let Some(mac) = state.network.mac(ip) else {
             return;
         };
-        if state.defense.way(mac, None).is_some()
-            || state.defense.isolated.contains_key(&ip)
-            || self.guard(&state, ip).is_some()
-            || !state.defense.miss(unix_now(), ip)
-        {
+        let covered = state.defense.way(mac, None).is_some();
+        let chosen = match self.guard(&state, ip) {
+            None => false,
+            Some(CHOSEN) => true,
+            Some(_) => return,
+        };
+        if state.defense.isolated.contains_key(&ip) {
+            return;
+        }
+        let tell = match (covered, chosen) {
+            (true, true) => state.defense.wait(unix_now(), ip),
+            (true, false) => false,
+            (false, _) => state.defense.miss(unix_now(), ip),
+        };
+        if !tell {
             return;
         }
         let name = state.network.name(ip).and_then(sanitize);
@@ -599,10 +617,19 @@ impl Hub {
         drop(state);
         self.tell(
             Kind::Isolation,
-            if self.lang() == Lang::Fr {
-                format!("{name} n'a pas été isolé : aucun de vos moyens ne peut le couper.")
-            } else {
-                format!("{name} was not isolated: none of your means can cut it off.")
+            match (self.lang(), covered) {
+                (Lang::Fr, true) => {
+                    format!("{name} attend votre décision : ouvrez Miellat pour l'isoler ou non.")
+                }
+                (Lang::Fr, false) => {
+                    format!("{name} n'a pas été isolé : aucun de vos moyens ne peut le couper.")
+                }
+                (_, true) => {
+                    format!("{name} waits for your decision: open Miellat to isolate it or not.")
+                }
+                (_, false) => {
+                    format!("{name} was not isolated: none of your means can cut it off.")
+                }
             },
         );
     }
@@ -623,7 +650,9 @@ impl Hub {
         if !state.defense.ready() {
             return Err("no automation can isolate".into());
         }
-        if self.guard(&state, ip).is_some() {
+        // What the user wants to decide, only they can ask for.
+        let allowed = |guard: &str| guard == CHOSEN && confirmed.is_some();
+        if self.guard(&state, ip).is_some_and(|guard| !allowed(guard)) {
             return Err("this device is protected".into());
         }
         // What the user has read and confirmed must still be true.
@@ -945,7 +974,14 @@ impl Hub {
         devices
     }
 
-    /// Why a device must never be isolated.
+    /// An ignored device has nothing left to decide about.
+    fn decided(&self, ip: IpAddr) {
+        if let Ok(ip) = network::v4(ip) {
+            lock(&self.state).defense.decide(ip);
+        }
+    }
+
+    /// Why a device must not be isolated.
     fn guard(&self, state: &State, ip: Ipv4Addr) -> Option<&'static str> {
         let network = &state.network;
         let mac = network.mac(ip);
@@ -970,7 +1006,7 @@ impl Hub {
         } else if viewers.any(same) {
             Some("viewer")
         } else if mac.is_some_and(|mac| state.defense.protected.contains(mac)) {
-            Some("chosen")
+            Some(CHOSEN)
         } else {
             None
         }
@@ -1171,6 +1207,8 @@ impl Hub {
                     }
                     let minutes = minutes.clamp(1, 7 * 24 * 60);
                     muted.insert(ip, End::after(minutes));
+                    drop(muted);
+                    self.decided(ip);
                     println!("{ip} ignored for {minutes} min");
                     done = Some(Act {
                         count: Some(minutes),
@@ -1186,6 +1224,7 @@ impl Hub {
                 }
                 drop(state);
                 lock(&self.muted).remove(&ip);
+                self.decided(ip);
                 println!("{ip} always ignored");
             }
             Command::Watch { ip } => {
@@ -1392,6 +1431,10 @@ impl Hub {
                     ..about("protected", ip.into())
                 });
                 state.network.touch();
+            }
+            Command::Spare { ip } => {
+                let decided = lock(&self.state).defense.decide(ip);
+                done = decided.then(|| about("spared", ip.into()));
             }
             Command::Settle { ip } => lock(&self.state).defense.settle(unix_now(), ip),
             Command::Read { key } => {

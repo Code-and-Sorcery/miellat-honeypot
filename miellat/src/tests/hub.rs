@@ -1355,3 +1355,70 @@ fn an_automation_is_tried_by_the_user() {
     hub.command(br#"{"action":"check"}"#, true);
     assert_eq!(hub.panel()["defense"]["ready"], true);
 }
+
+#[test]
+fn the_user_is_asked_about_the_devices_they_have_chosen() {
+    for (language, words) in [
+        ("fr", "attend votre décision"),
+        ("en", "waits for your decision"),
+    ] {
+        let hub = at_home();
+        let run = |command: Value| hub.command(command.to_string().as_bytes(), false);
+        let ip = "192.168.1.57";
+        let waits = || !hub.panel()["defense"]["waiting"][ip].is_null();
+        run(json!({"action": "language", "language": language}));
+        hub.online.store(true, Relaxed);
+        hub.command(READY, true);
+        run(json!({"action": "auto_isolate", "on": true}));
+        run(json!({"action": "protect", "ip": ip, "on": true}));
+        messages(&hub);
+        attack(&hub, ip, Service::Telnet, Kind::Malware);
+        attack(&hub, ip, Service::Ftp, Kind::Malware);
+        assert!(waits() && lock(&hub.state).defense.isolated.is_empty());
+        let told = messages(&hub);
+        assert_eq!(told.iter().filter(|text| text.contains(words)).count(), 1);
+
+        // Whoever reaches the broker cannot answer for the user.
+        let spare = json!({"action": "spare", "ip": ip});
+        hub.command(spare.to_string().as_bytes(), true);
+        assert!(waits());
+        run(spare.clone());
+        assert!(!waits());
+        let acts = hub.acts();
+        assert_eq!(acts[0]["what"], "spared");
+        run(spare);
+        assert_eq!(hub.acts(), acts, "nothing was waiting");
+
+        // An ignored device is decided about too.
+        for ignore in [
+            json!({"action": "ignore", "ip": ip, "minutes": 1}),
+            json!({"action": "known", "ip": ip}),
+        ] {
+            lock(&hub.state)
+                .defense
+                .wait(1, Ipv4Addr::new(192, 168, 1, 57));
+            run(ignore);
+            assert!(!waits());
+        }
+        run(json!({"action": "known", "ip": "fd00::1"}));
+
+        // The user can always isolate it.
+        lock(&hub.state)
+            .defense
+            .wait(1, Ipv4Addr::new(192, 168, 1, 57));
+        run(json!({"action": "isolate", "ip": ip, "mac": CAMERA}));
+        assert_eq!(hub.panel()["defense"]["isolated"][ip]["auto"], false);
+        assert!(!waits());
+        // Without Home Assistant, the other devices do not wait for the user.
+        hub.online.store(false, Relaxed);
+        messages(&hub);
+        attack(&hub, "192.168.1.59", Service::Telnet, Kind::Malware);
+        assert!(hub.panel()["defense"]["waiting"]["192.168.1.59"].is_null());
+        assert!(!messages(&hub).iter().any(|text| text.contains(words)));
+        hub.online.store(true, Relaxed);
+        // Already isolated: nothing left to ask.
+        run(json!({"action": "watch", "ip": ip}));
+        attack(&hub, ip, Service::Smb, Kind::Malware);
+        assert!(!waits());
+    }
+}

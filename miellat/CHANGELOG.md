@@ -2,6 +2,12 @@
 
 **English** · [Français](https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/miellat/CHANGELOG.fr.md)
 
+## 0.11.1
+
+- **Ask me first** replaces *Never isolate*: automatic isolation does not cut these devices off, it tells your phone and
+  waits for your decision. The device stays to deal with until then. The *Isolate* button can always be used. Devices
+  that were protected get this new setting.
+
 ## 0.11.0
 
 - **Activity**: the bell has a second tab with the last 200 actions, day by day: devices isolated, restored or ignored,

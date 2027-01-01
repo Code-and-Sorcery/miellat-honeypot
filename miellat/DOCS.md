@@ -251,14 +251,18 @@ If a more serious alert comes during an automatic isolation, the longest time wi
 applies to the next isolations. With a limited time, an infected device is back on the network at the end: for a
 critical alert, prefer ∞.
 
-The phone is told each time. For a device not to be cut off again, choose **Never isolate** on its page.
+The phone is told each time.
+
+**A device you do not want cut off by mistake**, like an alarm? Choose **Ask me first** on its page. Miellat no longer
+cuts it off by itself: it tells your phone, and the device stays *To deal with* until you choose **Isolate** or **Do not
+isolate**. As long as you do not answer, it stays connected.
 
 The SNMP, TFTP and NTP decoys never isolate by themselves: the address that contacts them can be forged, and someone
 could have an innocent device cut off. Miellat uses the MAC address known when the panel was last opened: if your
 router often changes IP addresses, reserve them, or prefer isolating by hand.
 
-Never isolated: your router, Home Assistant, the phones with the Home Assistant app when their name allows it, the
-device you are using to read the panel, and those you protect with **Never isolate**. A device whose MAC address is
+Never isolated: your router, Home Assistant, the phones with the Home Assistant app when their name allows it, and
+the device you are using to read the panel. A device whose MAC address is
 unknown cannot be isolated.
 
 **Unknown MAC address?** Home Assistant learns these addresses by listening to the network, with any router. It

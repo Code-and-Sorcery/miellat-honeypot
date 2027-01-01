@@ -278,6 +278,31 @@ fn cut_off_together_back_together() {
 }
 
 #[test]
+fn the_user_decides_about_some_devices() {
+    let mut defense = Defense::default();
+    assert!(defense.wait(1000, IP));
+    assert!(!defense.wait(2000, IP));
+    assert_eq!(defense.panel()["waiting"], json!({"192.168.1.57": 1000}));
+    assert!(defense.decide(IP));
+    assert!(!defense.decide(IP));
+    // Another alert asks again, without waiting for a day.
+    assert!(defense.wait(3000, IP));
+    defense.forget();
+    assert!(defense.waiting.is_empty());
+    defense.wait(4000, IP);
+    defense.isolate(
+        5000,
+        IP,
+        CAMERA.into(),
+        "Camera".into(),
+        None,
+        false,
+        CUT.into(),
+    );
+    assert!(defense.waiting.is_empty());
+}
+
+#[test]
 fn a_device_left_out_is_told_once_a_day() {
     let mut defense = Defense::default();
     assert!(defense.miss(1000, IP));

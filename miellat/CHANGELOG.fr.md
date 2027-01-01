@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md) · **Français**
 
+## 0.11.1
+
+- **Me demander avant d'isoler** remplace *Ne jamais isoler* : l'isolement automatique ne coupe pas ces appareils, il
+  prévient votre téléphone et attend votre décision. L'appareil reste à traiter jusque-là. Le bouton *Isoler* reste
+  toujours utilisable. Les appareils déjà protégés passent à ce nouveau réglage.
+
 ## 0.11.0
 
 - **Activité** : la cloche a un deuxième onglet, avec les 200 dernières actions, jour par jour : appareils isolés,

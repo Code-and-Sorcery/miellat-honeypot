@@ -1,5 +1,5 @@
 name: Miellat
-version: "0.11.0"
+version: "0.11.1"
 slug: miellat
 description: Lightweight honeypot that alerts you when something explores your home network
 url: https://github.com/Code-and-Sorcery/miellat-honeypot

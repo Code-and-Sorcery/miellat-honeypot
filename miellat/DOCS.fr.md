@@ -257,15 +257,18 @@ Si une alerte plus grave arrive pendant un isolement automatique, la durée la p
 raccourcit jamais. Un changement de réglage vaut pour les prochains isolements. Avec une durée limitée, un appareil
 infecté retrouve le réseau à la fin : pour une alerte critique, préférez ∞.
 
-Le téléphone est prévenu à chaque fois. Pour qu'un appareil ne soit plus coupé, choisissez **Ne jamais isoler** sur sa fiche.
+Le téléphone est prévenu à chaque fois.
+
+**Un appareil que vous ne voulez pas voir coupé par erreur**, comme une alarme ? Choisissez **Me demander avant** sur sa
+fiche. Miellat ne le coupe plus seul : il prévient votre téléphone, et l'appareil reste *À traiter* jusqu'à ce que vous
+choisissiez **Isoler** ou **Ne pas isoler**. Tant que vous ne répondez pas, il reste connecté.
 
 Les leurres SNMP, TFTP et NTP n'isolent jamais seuls : l'adresse qui les contacte se falsifie, et quelqu'un
 pourrait ainsi faire couper un appareil innocent. Miellat utilise l'adresse MAC connue à la dernière ouverture du
 panneau : si votre box change souvent les adresses IP, réservez-les, ou préférez l'isolement à la main.
 
 Ne sont jamais isolés : votre routeur, Home Assistant, les téléphones qui ont l'app Home Assistant quand leur nom
-permet de les reconnaître, l'appareil sur lequel vous consultez le panneau, et ceux que vous protégez avec **Ne
-jamais isoler**. Un appareil dont l'adresse MAC est inconnue ne peut pas être isolé.
+permet de les reconnaître, et l'appareil sur lequel vous consultez le panneau. Un appareil dont l'adresse MAC est inconnue ne peut pas être isolé.
 
 **Adresse MAC inconnue ?** Home Assistant apprend ces adresses en écoutant le réseau, avec n'importe quelle box.
 Il complète avec les intégrations qui les donnent, comme celle de votre routeur. S'il en manque, ajoutez

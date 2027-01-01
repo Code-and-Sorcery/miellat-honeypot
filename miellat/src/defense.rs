@@ -149,6 +149,8 @@ impl Lasts {
 pub struct Defense {
     /// The automations that can isolate, by entity.
     pub ways: BTreeMap<String, Way>,
+    /// Devices that automatic isolation has left to the user, and since when.
+    waiting: BTreeMap<Ipv4Addr, u64>,
     /// When they were asked, while answers are still expected.
     #[serde(skip)]
     asked: Option<u64>,
@@ -160,7 +162,7 @@ pub struct Defense {
     pub auto: bool,
     pub lasts: Lasts,
     pub isolated: BTreeMap<Ipv4Addr, Isolation>,
-    /// MAC addresses chosen by the user, never isolated.
+    /// MAC addresses of the devices the user wants to decide about: never isolated without them.
     pub protected: BTreeSet<String>,
     /// Date until which the alerts of a device are dealt with.
     settled: BTreeMap<Ipv4Addr, u64>,
@@ -253,6 +255,18 @@ impl Defense {
         self.missed.insert(ip, unix).is_none()
     }
 
+    /// This device waits for the decision of the user. True when they must be told.
+    pub fn wait(&mut self, unix: u64, ip: Ipv4Addr) -> bool {
+        let new = !self.waiting.contains_key(&ip);
+        self.waiting.entry(ip).or_insert(unix);
+        self.miss(unix, ip) || new
+    }
+
+    /// The user has decided. False when nothing was waiting.
+    pub fn decide(&mut self, ip: Ipv4Addr) -> bool {
+        self.waiting.remove(&ip).is_some()
+    }
+
     /// The automation to ask. Another one takes over when the first is gone.
     pub fn charge(&mut self, ip: Ipv4Addr) -> Option<&Isolation> {
         let isolation = self.isolated.get(&ip)?;
@@ -291,6 +305,7 @@ impl Defense {
             back: By::Miellat,
             tries: 0,
         };
+        self.decide(ip);
         self.isolated.insert(ip, isolation);
     }
 
@@ -395,6 +410,7 @@ impl Defense {
     /// Alerts were cleared: nothing left to deal with. Isolated devices stay isolated.
     pub fn forget(&mut self) {
         self.settled.clear();
+        self.waiting.clear();
     }
 
     pub fn panel(&self) -> Value {
@@ -405,6 +421,7 @@ impl Defense {
             "lasts": self.lasts,
             "isolated": self.isolated,
             "settled": self.settled,
+            "waiting": self.waiting,
         })
     }
 }
