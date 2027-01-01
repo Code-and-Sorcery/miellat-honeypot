@@ -2,6 +2,13 @@
 
 **English** · [Français](https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/miellat/CHANGELOG.fr.md)
 
+## 0.11.2
+
+- On a narrow screen, the folded banner always takes a quarter of the width, and the open one three quarters. Both
+  banners are also taller, on every screen.
+- On a narrow screen, the short list of decoys shows four full rows, with no half-empty one. The decoys that were
+  touched come first, then those that are off.
+
 ## 0.11.1
 
 - **Ask me first** replaces *Never isolate*: automatic isolation does not cut these devices off, it tells your phone and

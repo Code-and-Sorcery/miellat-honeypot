@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.md) · **Français**
 
+## 0.11.2
+
+- Sur un écran étroit, la bannière repliée occupe toujours un quart de la largeur, et celle qui est ouverte les trois
+  quarts. Les deux bannières sont aussi plus hautes, sur tous les écrans.
+- Sur un écran étroit, la liste réduite des leurres affiche quatre lignes complètes, sans ligne à moitié vide. Les leurres
+  touchés viennent en premier, puis ceux qui sont coupés.
+
 ## 0.11.1
 
 - **Me demander avant d'isoler** remplace *Ne jamais isoler* : l'isolement automatique ne coupe pas ces appareils, il
