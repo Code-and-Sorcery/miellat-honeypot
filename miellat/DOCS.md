@@ -168,7 +168,7 @@ The **Devices** tab can be read in two ways, chosen above the list:
 - **By device**: a page for each, with the buttons to isolate or ignore it. The **Summary** tells the essentials, the
   **Alerts** shows each incident with its steps and what to do, and **Services** what is open. The devices to deal with
   come first; the filters also show those that are isolated or ignored.
-- **By date**: every alert, from the latest to the oldest, with a filter by severity. Choose one: the page of the
+- **By alert**: every alert, from the latest to the oldest, with a filter by severity. Choose one: the page of the
   device opens on that incident. Handy when several devices are involved.
 
 The alerts can be exported as CSV or JSON from the **Settings** tab.

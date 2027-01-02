@@ -1102,6 +1102,7 @@ impl Hub {
         let done = self.scan_done.load(Relaxed);
         network["scanning"] = (total > 0).then(|| json!([done, total])).into();
         json!({
+            "version": env!("CARGO_PKG_VERSION"),
             "language": language,
             "network": network,
             "defense": state.defense.panel(),

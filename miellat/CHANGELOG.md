@@ -2,6 +2,16 @@
 
 **English** · [Français](https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/miellat/CHANGELOG.fr.md)
 
+## 0.11.3
+
+- On a phone, the title of the folded banner no longer shows, cut off, beside its icon.
+- In the Devices tab, *By date* is now called *By alert*.
+- **Decoys**: they are in alphabetical order, and no longer move when you turn them on or off.
+- *Custom 1 and 2* have a “?” button that explains what they are for and how to set them up.
+- **Settings**: at the bottom of the page, the installed version, what is new, the documentation, the source code, the
+  license, and a link to report a problem.
+- After an automatic isolation, the advice names the *Ask me first* button, which replaces *Never isolate*.
+
 ## 0.11.2
 
 - On a narrow screen, the folded banner always takes a quarter of the width, and the open one three quarters. Both

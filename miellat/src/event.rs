@@ -457,8 +457,8 @@ fn advice(kind: Kind, masked: bool, lang: Lang) -> Option<&'static str> {
             "Restart the app. If it goes on, open an issue with its log.",
         ),
         Kind::Isolation => (
-            "Si c'est une erreur, rétablissez-le dans l'onglet Appareils de Miellat, puis choisissez « Ne jamais isoler ».",
-            "If this is a mistake, restore it in the Devices tab of Miellat, then choose \"Never isolate\".",
+            "Si c'est une erreur, rétablissez-le dans l'onglet Appareils de Miellat, puis choisissez « Me demander avant ».",
+            "If this is a mistake, restore it in the Devices tab of Miellat, then choose \"Ask me first\".",
         ),
         Kind::NewDevice => (
             "Si vous ne le reconnaissez pas, ouvrez l'onglet Appareils de Miellat, puis changez le mot de passe du Wi-Fi.",

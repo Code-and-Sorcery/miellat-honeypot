@@ -96,7 +96,7 @@ async fn answer(stream: TcpStream, hub: &Hub) -> Result<()> {
         "HTTP/1.1 {status}\r\nContent-Type: {kind}; charset=utf-8\r\nContent-Length: {}\r\n\
          Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\
          Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; \
-         script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'\r\n\
+         script-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'self'\r\n\
          Connection: close\r\n\r\n{content}",
         content.len(),
     );

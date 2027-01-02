@@ -36,7 +36,7 @@ configuration:
     name: "Serveur syslog"
     description: "Facultatif. Adresse, ou adresse:port, d'un serveur qui reçoit aussi chaque alerte (UDP, port 514 par défaut)."
   custom_decoys:
-    name: "Leurres sur mesure"
+    name: "Leurres personnalisés"
     description: "Deux au plus, dans l'ordre des ports 7001 et 7002. banner : envoyé à la connexion. answer : envoyé ensuite. \\r\\n pour un retour à la ligne."
 network:
   8080/tcp: "Leurre : page web (HTTP). Port habituel : 80"
@@ -58,8 +58,8 @@ network:
   2525/tcp: "Leurre : SMTP. Port habituel : 25"
   5061/tcp: "Leurre : SIP. Port habituel : 5060"
   5020/tcp: "Leurre : Modbus. Port habituel : 502"
-  7001/tcp: "Leurre sur mesure 1"
-  7002/tcp: "Leurre sur mesure 2"
+  7001/tcp: "Leurre personnalisé 1"
+  7002/tcp: "Leurre personnalisé 2"
   1161/udp: "Leurre : SNMP (UDP). Port habituel : 161"
   6969/udp: "Leurre : TFTP (UDP). Port habituel : 69"
   1230/udp: "Leurre : NTP (UDP). Port habituel : 123"

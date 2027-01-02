@@ -37,12 +37,15 @@ async fn pages() {
     let (hub, address) = panel("127.0.0.1").await;
     let (head, body) = ask(address, "GET / HTTP/1.1\r\n\r\n").await;
     assert!(head.starts_with("HTTP/1.1 200") && head.contains("default-src 'none'"));
+    // Pictures only from the page itself: nothing is fetched elsewhere.
+    assert!(head.contains("img-src data:;"));
     assert!(head.contains("text/html") && body.ends_with("</html>\n"));
     let ip = "10.0.0.1".parse().unwrap();
     hub.observe(ip, Service::Ftp, Kind::Connection, None, None);
     let (head, body) = ask(address, "GET /data HTTP/1.1\r\n\r\n").await;
     assert!(head.contains("application/json"));
     let data: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(data["version"], env!("CARGO_PKG_VERSION"));
     assert_eq!(data["summary"]["total"], 1);
     assert_eq!(data["details"]["recent"][0]["ip"], "10.0.0.1");
     let (_, body) = ask(address, "GET /alerts HTTP/1.1\r\n\r\n").await;

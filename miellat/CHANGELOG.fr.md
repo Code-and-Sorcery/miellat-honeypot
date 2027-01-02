@@ -2,6 +2,17 @@
 
 [English](CHANGELOG.md) · **Français**
 
+## 0.11.3
+
+- Sur un téléphone, le titre de la bannière repliée n'apparaît plus, coupé, à côté de son icône.
+- Dans l'onglet Appareils, *Par date* s'appelle maintenant *Par alerte*.
+- **Leurres** : ils sont rangés par ordre alphabétique et ne changent plus de place quand vous les activez ou les coupez.
+- *Sur mesure 1 et 2* s'appellent maintenant *Personnalisé 1 et 2*, avec un bouton « ? » qui explique à quoi ils servent
+  et comment les régler.
+- **Réglages** : en bas de page, la version installée, les nouveautés, la documentation, le code source, la licence et un
+  lien pour signaler un problème.
+- Après un isolement automatique, le conseil cite le bouton *Me demander avant*, qui remplace *Ne jamais isoler*.
+
 ## 0.11.2
 
 - Sur un écran étroit, la bannière repliée occupe toujours un quart de la largeur, et celle qui est ouverte les trois

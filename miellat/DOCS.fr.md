@@ -91,7 +91,7 @@ Telnet le sont par défaut. Pour les autres, saisissez le port habituel :
 | SMTP, SIP | 25, 5060 | Serveur de courrier, téléphonie |
 | Modbus | 502 | Automates et onduleurs |
 | SNMP, TFTP, NTP | 161, 69, 123 (UDP) | Ne répondent jamais : l'adresse d'un message UDP peut être imitée |
-| Sur mesure 1 et 2 | Au choix | Textes à écrire dans *Leurres sur mesure* |
+| Personnalisé 1 et 2 | Au choix | Textes à écrire dans *Leurres personnalisés* |
 
 ## Gravité des alertes
 
@@ -169,7 +169,7 @@ L'onglet **Appareils** se lit de deux façons, à choisir en haut de la liste :
 - **Par appareil** : une fiche pour chacun, avec les boutons pour l'isoler ou l'ignorer. Le **Résumé** dit l'essentiel,
   **Alertes** montre chaque incident avec ses étapes et que faire, et **Services** ce qui est ouvert. Les appareils
   à traiter viennent en premier ; les filtres montrent aussi ceux qui sont isolés ou ignorés.
-- **Par date** : toutes les alertes, de la plus récente à la plus ancienne, avec un filtre par gravité. Choisissez-en
+- **Par alerte** : toutes les alertes, de la plus récente à la plus ancienne, avec un filtre par gravité. Choisissez-en
   une : la fiche de l'appareil s'ouvre sur cet incident. Pratique quand plusieurs appareils sont en cause.
 
 Les alertes s'exportent en CSV ou en JSON depuis l'onglet **Réglages**.
@@ -308,7 +308,7 @@ inutilisées** dans l'onglet **Configuration**.
 - **Ralentir les intrus** : activé par défaut. Après quelques actions, les leurres font attendre un appareil
   jusqu'à 5 secondes avant chaque réponse. Les appareils ignorés ne sont pas concernés.
 - **Serveur syslog** : envoie aussi chaque alerte, en UDP, à un serveur de journaux.
-- **Leurres sur mesure** : deux leurres dont vous écrivez l'accueil et la réponse. Donnez-leur ensuite un port.
+- **Leurres personnalisés** : deux leurres dont vous écrivez l'accueil et la réponse. Donnez-leur ensuite un port.
 - **Page web personnalisée** : placez un fichier `index.html` (256 Ko au plus) dans le dossier de
   configuration de l'app. Le champ d'identifiant du formulaire doit s'appeler `username`, celui du mot de passe `password`.
 - **URL de Home Assistant** : à changer si vous n'utilisez pas le port 8123. Les adresses `https://`
