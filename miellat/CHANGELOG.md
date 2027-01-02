@@ -2,6 +2,11 @@
 
 **English** · [Français](https://github.com/Code-and-Sorcery/miellat-honeypot/blob/main/miellat/CHANGELOG.fr.md)
 
+## 0.11.4
+
+- On the page of a device that cannot be isolated, *Isolate* and *Ignore* no longer overlap.
+- A press on the IP or MAC address of a device copies it.
+
 ## 0.11.3
 
 - On a phone, the title of the folded banner no longer shows, cut off, beside its icon.

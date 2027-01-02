@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md) · **Français**
 
+## 0.11.4
+
+- Dans la fiche d'un appareil qui ne peut pas être isolé, *Isoler* et *Ignorer* ne se chevauchent plus.
+- Un clic sur l'adresse IP ou Mac d'un appareil la copie.
+
 ## 0.11.3
 
 - Sur un téléphone, le titre de la bannière repliée n'apparaît plus, coupé, à côté de son icône.
